@@ -18,7 +18,8 @@
     const body = visible.map(row => {
       const weights = archiveData.model_artifacts[row.model];
       const rowNode = document.createElement("tr");
-      const values = [modelNames[row.model], percent(row.raw_cer) + " / " + percent(row.accepted_cer),
+      const label = modelNames[row.model] + (row.revision ? " · " + row.revision : "");
+      const values = [label, percent(row.raw_cer) + " / " + percent(row.accepted_cer),
         counts(row.exact, row.positive), counts(row.wrong, row.positive), counts(row.refused, row.positive),
         counts(row.false_read, row.negative), format(row.latency_p50_ms, 2) + " / " + format(row.latency_p95_ms, 2),
         format(weights?.bytes / 1024 ** 2, 2) + " МиБ", format(weights?.parameters, 0)];

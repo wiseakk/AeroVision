@@ -1,0 +1,8 @@
+{
+  "archive_files_verified": 74,
+  "restored": 74,
+  "archive_sha256": "1e620bbdede4d4e90e91830ce09c1b9673aae33fc9dff5220e7e4544d259ce35",
+  "restored_onnx_sha256": "ec13430b6e045ed92012370324b8258a26d7ff36f08dcfaa943ac73ee30a60bb",
+  "inference_equal": true,
+  "separate_temporary_directory": true
+}

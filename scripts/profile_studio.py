@@ -17,7 +17,7 @@ import httpx
 import numpy as np
 import uvicorn
 
-from aerovision import pipeline, studio
+from aerovision import pipeline, recognition, studio
 from aerovision.config import ProcessingOptions, Settings, SimulationOptions
 from aerovision.pipeline import Pipeline
 from aerovision.simulator import sequence
@@ -147,7 +147,14 @@ def run(output):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    run(parser.parse_args().output)
+    parser.add_argument("--without-dictionary-cache", action="store_true",
+                        help="Изолировать вклад повтора проверки YAML при тех же настройках приложения.")
+    args = parser.parse_args()
+    if args.without_dictionary_cache:
+        with patch.object(recognition, "read_dictionary", recognition.read_dictionary.__wrapped__):
+            run(args.output)
+    else:
+        run(args.output)
 
 
 if __name__ == "__main__":

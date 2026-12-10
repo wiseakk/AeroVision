@@ -42,8 +42,17 @@ def snapshot(root: Path = ROOT):
         "unseen": "0.4 · шрифты вне обучения",
         "historical_final": "0.4 · повтор Final 0.3",
     }
-    groups = [{"id": "final03", "description": "0.3 · Final, 240 положительных и 96 отрицательных карточек",
-               "source": "docs/OCR_RESEARCH.md", "rows": readings(row for row in prior if row["filter"] == "raw")}]
+    original = readings(row for row in prior if row["filter"] == "raw")
+    historical_custom = readings(row for row in training if row["split"] == "historical_final"
+                                 and row["device"] == "cpu" and row["model"] == "custom")
+    groups = [
+        {"id": "final_combined", "description": "Общий Final 0.3 · готовые модели из 0.3, CNN + BiGRU из повтора 0.4",
+         "source": "docs/OCR_TRAINING.md",
+         "rows": [row | {"revision": "0.3"} for row in original]
+         + [row | {"revision": "0.4"} for row in historical_custom]},
+        {"id": "final03", "description": "0.3 · Final, 240 положительных и 96 отрицательных карточек",
+         "source": "docs/OCR_RESEARCH.md", "rows": original},
+    ]
     groups.extend({"id": key, "description": description, "source": "docs/OCR_TRAINING.md",
                    "rows": readings(row for row in training if row["split"] == key and row["filter"] == "raw")}
                   for key, description in descriptions.items())

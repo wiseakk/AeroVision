@@ -6,6 +6,7 @@ const $ = id => document.getElementById(id);
 const translation = (ru, en) => english ? en : ru;
 const locale = english ? "en" : "ru";
 const groups = {
+  final_combined: translation("Общий Final 0.3 · 4 модели", "Common 0.3 Final · four models"),
   final03: translation("0.3 · зафиксированный Final", "0.3 · Frozen Final"),
   test: translation("0.4 · новый закрытый тест", "0.4 · Held-out test"),
   unseen: translation("0.4 · неизвестные шрифты", "0.4 · Unseen fonts"),
@@ -41,7 +42,7 @@ async function load() {
       const title = document.createElement("span"), meter = document.createElement("meter"), number = document.createElement("data");
       const denominator = metric === "false_read" ? item.negative : item.positive;
       const ratio = metric.endsWith("cer") ? item[metric] : item[metric]/denominator;
-      title.textContent = models[item.model];
+      title.textContent = models[item.model] + (item.revision ? " · " + item.revision : "");
       meter.value = ratio;
       meter.max = 1;
       meter.setAttribute("aria-label", title.textContent + " · " + metrics[metric]);

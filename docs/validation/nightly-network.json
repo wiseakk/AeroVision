@@ -1,0 +1,6 @@
+{
+  "observations": 60,
+  "scope": "Studio process sockets, 1-second sampling",
+  "listener": "127.0.0.1",
+  "non_loopback_peer_count": 0
+}
