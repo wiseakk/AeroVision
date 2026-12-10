@@ -33,10 +33,10 @@ class ProcessingOptions(Options):
 
 
 class CameraOptions(Options):
-    width: int = Field(480, ge=160, le=3840)
-    height: int = Field(320, ge=120, le=2160)
-    fps: int = Field(25, ge=1, le=120)
-    fourcc: Literal["YUYV", "MJPG"] = "YUYV"
+    width: int = Field(480, ge=16, le=4096)
+    height: int = Field(320, ge=8, le=4096)
+    fps: float = Field(25, ge=1, le=240)
+    fourcc: str = Field("YUYV", pattern=r"^[A-Za-z0-9 ]{4}$")
 
 
 class SimulationOptions(Options):
@@ -73,6 +73,7 @@ class BenchmarkOptions(Options):
 class Settings(Options):
     model_dir: Path = ROOT / "models"
     data_dir: Path = ROOT / "data"
+    experimental_ocr: Path = ROOT / "exports/ocr-training/compact-ocr.onnx"
     max_upload_mib: int = Field(256, ge=1, le=2048)
     processing: ProcessingOptions = Field(default_factory=ProcessingOptions)
     camera: CameraOptions = Field(default_factory=CameraOptions)
@@ -84,4 +85,5 @@ class Settings(Options):
         settings = cls.model_validate(data)
         settings.model_dir = path.resolve().parent / settings.model_dir
         settings.data_dir = path.resolve().parent / settings.data_dir
+        settings.experimental_ocr = path.resolve().parent / settings.experimental_ocr
         return settings

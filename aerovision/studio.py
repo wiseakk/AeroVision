@@ -1,14 +1,17 @@
 import base64
+from contextlib import asynccontextmanager
 from dataclasses import asdict
 import json
 import logging
 import math
 from pathlib import Path
 import re
-from tempfile import TemporaryDirectory
+import shutil
+from tempfile import TemporaryDirectory, gettempdir
 import threading
 from time import perf_counter
 from typing import Annotated, Literal
+from uuid import uuid4
 
 import anyio
 import cv2
@@ -20,7 +23,8 @@ from pydantic import Field, ValidationError
 from starlette.background import BackgroundTask
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from starlette.requests import ClientDisconnect
+
+from research.ocr_validation.physical import create_app as create_physical_app
 
 from . import __version__
 from .benchmark import experiment, to_csv
@@ -28,9 +32,11 @@ from .capture import decode_image, devices, open_video, read_frames
 from .config import CameraOptions, BenchmarkOptions, Options, ProcessingOptions, Settings, SimulationOptions
 from .domain import AeroVisionError, Frame, TO_CYRILLIC
 from .fusion import Fusion
+from .fpv import MonitorSlot
 from .pipeline import DETECTOR_FILE, OCR_DICTIONARY, OCR_FILE, Pipeline, Result
 from .simulator import FPS, HEIGHT, WIDTH, sequence, write_fixture
 from .storage import Storage
+from .studio_additions import router as additions_router, store_upload
 
 
 LOG = logging.getLogger(__name__)
@@ -205,10 +211,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     cv2.setNumThreads(2)
     storage = Storage(settings.data_dir / "experiments.sqlite3")
     benchmark = BenchmarkJob(settings.model_dir, storage)
-    app = FastAPI(title="AeroVision", version=__version__)
+    fpv = MonitorSlot()
+    pending = Path(gettempdir()) / f"aerovision-physical-{uuid4().hex}"
+
+    @asynccontextmanager
+    async def lifespan(app):
+        try:
+            yield
+        finally:
+            await anyio.to_thread.run_sync(fpv.close)
+            shutil.rmtree(pending, ignore_errors=True)
+
+    app = FastAPI(title="AeroVision", version=__version__, lifespan=lifespan)
     app.add_middleware(LocalRequests)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
+    app.mount("/physical-tool", create_physical_app(settings.data_dir / "physical-trials", pending))
+    app.include_router(additions_router(settings, fpv, preview_image))
 
     @app.exception_handler(AeroVisionError)
     def app_error(request: Request, error: AeroVisionError):
@@ -255,18 +274,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         temporary = TemporaryDirectory(prefix="aerovision-")
         safe_suffix = suffix.lower() if re.fullmatch(r"\.[a-zA-Z0-9]{1,6}", suffix) else ".bin"
         path = Path(temporary.name) / ("input" + safe_suffix)
-        size = 0
         handed_off = False
         try:
-            async with await anyio.open_file(path, "wb") as file:
-                async for chunk in request.stream():
-                    size += len(chunk)
-                    if size > settings.max_upload_mib * 1024**2:
-                        raise HTTPException(413, "Файл превышает настроенный лимит.")
-                    if chunk:
-                        await file.write(chunk)
-            if not size:
-                raise HTTPException(422, "Файл пуст.")
+            await store_upload(request, path, settings.max_upload_mib * 1024**2)
             if kind == "video":
                 iterator = stream_frames(settings, path, processing, None)
                 response = StreamingResponse(stream_response(iterator, temporary),
@@ -282,8 +292,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 return result_payload(pipeline, result) | {"diagnostic_mode": diagnostics}
 
             return await anyio.to_thread.run_sync(analyze)
-        except ClientDisconnect:
-            return Response(status_code=400)
         finally:
             if not handed_off:
                 temporary.cleanup()

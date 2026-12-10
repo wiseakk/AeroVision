@@ -7,25 +7,85 @@
   <title>AeroVision Studio</title>
   <link rel="stylesheet" href="/static/studio.css">
   <script src="/static/studio.js" defer></script>
+  <script src="/static/studio-research.js" defer></script>
 </head>
 <body>
   <div class="shell">
     <aside class="sidebar">
-      <a class="brand" href="#monitoring"><span class="brand-icon" aria-hidden="true">⌖</span><span>AeroVision<small>STUDIO</small></span></a>
+      <a class="brand" href="#overview"><span class="brand-icon" aria-hidden="true">⌖</span><span>AeroVision<small>STUDIO</small></span></a>
       <nav aria-label="Разделы Studio">
-        <a href="#monitoring" data-section="monitoring"><span class="nav-icon" aria-hidden="true">◉</span>Мониторинг</a>
+        <a href="#overview" data-section="overview"><span class="nav-icon" aria-hidden="true">⌂</span>Обзор</a>
+        <a href="#fpv" data-section="fpv"><span class="nav-icon" aria-hidden="true">◉</span>FPV-монитор</a>
+        <a href="#monitoring" data-section="monitoring"><span class="nav-icon" aria-hidden="true">⌗</span>Распознавание</a>
         <a href="#laboratory" data-section="laboratory"><span class="nav-icon" aria-hidden="true">◇</span>Лаборатория</a>
         <a href="#research" data-section="research"><span class="nav-icon" aria-hidden="true">▥</span>Исследование</a>
+        <a href="#physical" data-section="physical"><span class="nav-icon" aria-hidden="true">▤</span>Физические испытания</a>
         <a href="#settings" data-section="settings"><span class="nav-icon" aria-hidden="true">⚙</span>Настройки</a>
       </nav>
-      <footer><span class="status-dot"></span> Локальная обработка <small>0.2</small></footer>
+      <footer><span class="status-dot"></span> Локальная обработка <small id="sidebar-version">—</small></footer>
     </aside>
     <main>
-      <header class="topbar"><span>AeroVision Studio</span><span class="breadcrumb" aria-hidden="true">/</span><strong id="section-label">Мониторинг</strong><span id="runtime-top" class="pill top-status">Проверка моделей</span></header>
+      <header class="topbar"><span>AeroVision Studio</span><span class="breadcrumb" aria-hidden="true">/</span><strong id="section-label">Обзор</strong><span id="runtime-top" class="pill top-status">Проверка моделей</span></header>
       <div id="startup-error" class="notice error" role="alert" hidden></div>
 
+      <section id="overview" class="section" aria-labelledby="overview-title">
+        <div class="section-heading"><div><h1 id="overview-title">Обзор</h1><p>Оборудование, модели и материалы испытаний</p></div><button id="overview-refresh" class="secondary" type="button">Обновить статус</button></div>
+        <div class="overview-grid">
+          <article class="panel form-panel"><header><h2>Видеозахват</h2></header>
+            <div class="fields"><p id="overview-hardware" role="status">Проверяю устройства…</p><p class="muted" id="overview-fpv-status"></p><a class="secondary" href="#fpv">Открыть FPV-монитор</a></div>
+          </article>
+          <article class="panel form-panel"><header><h2>Модели OCR</h2></header>
+            <div class="fields"><ul class="models" id="overview-models"></ul><a class="secondary" href="#laboratory">Сравнить модели</a></div>
+          </article>
+          <article class="panel form-panel"><header><h2>Исследования</h2></header>
+            <div class="fields"><p id="overview-research" role="status">Загружаю список материалов…</p><a class="secondary" href="#research">Графики и benchmark</a></div>
+          </article>
+        </div>
+      </section>
+
+      <section id="fpv" class="section" aria-labelledby="fpv-title" hidden>
+        <div class="section-heading"><div><h1 id="fpv-title">FPV-монитор</h1><p>Просмотр и диагностика входного видеосигнала</p></div><a class="secondary" href="/research-artifacts/fpv-guide">Первый запуск</a></div>
+        <form id="fpv-form" class="panel form-panel">
+          <div class="fields fpv-inputs">
+            <label>Источник<select id="fpv-input"><option value="device">USB · V4L2</option><option value="replay">Учебный видеофайл</option></select></label>
+            <label class="fpv-usb">Интерфейс<select id="fpv-device"></select></label>
+            <label class="fpv-usb">Формат<select id="fpv-format"></select></label>
+            <label class="fpv-usb">Ширина<input id="fpv-width" type="number" min="16" max="4096" value="480" list="fpv-widths"></label>
+            <label class="fpv-usb">Высота<input id="fpv-height" type="number" min="8" max="4096" value="320" list="fpv-heights"></label>
+            <label class="fpv-usb">FPS<input id="fpv-rate" type="number" min="1" max="240" step="any" value="25" list="fpv-rates"></label>
+            <label class="fpv-replay file-field" hidden>Видеофайл<input id="fpv-file" type="file" accept="video/*,.avi,.mkv"></label>
+            <label class="fpv-replay" hidden>Сценарий<select id="fpv-scenario">
+              <option value="normal">Обычное воспроизведение</option><option value="jitter">Нестабильные интервалы</option><option value="drops">Пропуски</option><option value="freeze">Повторы кадров</option><option value="corrupt">Повреждённые кадры</option><option value="disconnect">Разрыв соединения</option><option value="blackout">Чёрный экран</option><option value="mixed">Все сбои</option>
+            </select></label>
+            <label class="fpv-replay inline" hidden><input id="fpv-loop" type="checkbox"> Повторять ролик</label>
+          </div>
+          <datalist id="fpv-widths"></datalist><datalist id="fpv-heights"></datalist><datalist id="fpv-rates"></datalist>
+          <div class="panel-actions"><button type="submit" class="primary" id="fpv-start" disabled>Запустить</button><button type="button" class="secondary" id="fpv-stop" disabled>Остановить</button><button type="button" class="secondary fpv-usb" id="fpv-scan">Обновить USB</button></div>
+          <details class="fpv-usb fpv-inventory"><summary>Интерфейсы и доступные режимы</summary><ul id="fpv-inventory"></ul></details>
+        </form>
+        <p id="fpv-status" class="notice" role="status">Загрузка списка устройств…</p>
+        <div class="telemetry">
+          <div class="panel stat"><span>Поступление кадров</span><strong id="fpv-received-fps">—</strong><small>FPS · последние 64 интервала</small></div>
+          <div class="panel stat"><span>Показ в браузере</span><strong id="fpv-displayed-fps">—</strong><small>FPS · обновление превью</small></div>
+          <div class="panel stat"><span>Подготовка превью</span><strong id="fpv-pipeline">—</strong><small>мс · до готового JPEG</small></div>
+          <div class="panel stat"><span>Разброс интервалов</span><strong id="fpv-jitter">—</strong><small>мс · стандартное отклонение</small></div>
+        </div>
+        <div class="fpv-layout">
+          <article class="panel view"><header><h2>Исходный сигнал</h2><span class="muted" id="fpv-actual">Режим —</span></header><div class="screen" id="fpv-screen"></div></article>
+          <article class="panel form-panel"><header><h2>Диагностика сигнала</h2></header><div class="fpv-detail">
+            <dl class="fpv-values">
+              <dt>Получено кадров</dt><dd id="fpv-packets">—</dd><dt>Пропуски по счётчику источника</dt><dd id="fpv-gaps">—</dd><dt>Ошибки декодирования / буфера</dt><dd id="fpv-invalid">—</dd>
+              <dt>Превью, пропущенные клиентом</dt><dd id="fpv-client-loss">—</dd><dt>Средний интервал</dt><dd id="fpv-period">—</dd>
+              <dt>Яркость / контраст</dt><dd id="fpv-light">—</dd><dt>Резкость · оценка</dt><dd id="fpv-sharpness">—</dd><dt>Горизонтальные перепады · оценка</dt><dd id="fpv-stripes">—</dd>
+              <dt>Замирание · оценка</dt><dd id="fpv-freeze">—</dd><dt>Чёрный кадр · оценка</dt><dd id="fpv-blackout">—</dd>
+            </dl>
+            <p class="muted">Задержка измеряется до JPEG. Визуальные оценки относятся к изображению. RSSI недоступен.</p>
+          </div></article>
+        </div>
+      </section>
+
       <section id="monitoring" class="section" aria-labelledby="monitor-title">
-        <div class="section-heading"><div><h1 id="monitor-title">Мониторинг</h1><p>Захват и распознавание регистрационных знаков</p></div></div>
+        <div class="section-heading"><div><h1 id="monitor-title">Распознавание</h1><p>Захват и распознавание регистрационных знаков</p></div></div>
         <form id="source-form" class="panel source-bar">
           <label>Источник<select id="source-kind"><option value="sample">Контрольная сцена</option><option value="image">Файл изображения</option><option value="video">Видеофайл</option><option value="camera">USB · V4L2</option></select></label>
           <label id="file-field" class="file-field" hidden>Локальный файл<input type="file" id="source-file"></label>
@@ -73,6 +133,20 @@
             </div>
           </div>
         </div>
+        <article class="panel form-panel model-lab" id="comparison">
+          <header><h2>Сравнение моделей OCR</h2></header>
+          <p class="muted model-note">Загрузите вырезку искусственной учебной карточки. Обе модели получают одни пиксели.</p>
+          <form id="comparison-form" class="source-bar">
+            <label>Изображение<input type="file" accept="image/*" id="comparison-file" required></label>
+            <label>Эталон, если известен<input type="text" id="comparison-truth" maxlength="24" placeholder="А123ВС00"></label>
+            <label>Устройство<select id="comparison-device"><option value="auto">Автоматически</option><option value="cpu">CPU</option><option value="cuda">NVIDIA CUDA</option></select></label>
+            <button type="submit" class="primary" id="comparison-start">Сравнить</button><button type="button" class="secondary" id="comparison-export" disabled>Скачать JSON</button>
+          </form>
+          <p id="comparison-status" class="notice model-note" role="status">Ожидание изображения.</p>
+          <div class="model-crop" id="comparison-preview"></div>
+          <div class="table-wrap" id="comparison-table" hidden><table><thead><tr><th>Модель</th><th>Ответ OCR</th><th>Принятая строка</th><th>Причина отказа</th><th>Исходная оценка</th><th>Калиброванная оценка</th><th>Совпадение</th><th>Инференс</th></tr></thead><tbody id="comparison-rows"></tbody></table></div>
+          <p class="muted model-note">Калибровка 0.5 проверена на синтетических карточках. Перенос на реальные FPV-кадры не измерен. CNN + BiGRU — экспериментальная модель.</p>
+        </article>
       </section>
 
       <section id="research" class="section" aria-labelledby="research-title" hidden>
@@ -96,6 +170,27 @@
           </article>
           <article class="panel data-panel"><header><h2>Измерения</h2><span id="memory-info" class="muted"></span></header><div class="table-wrap"><table><thead id="benchmark-columns"></thead><tbody id="benchmark-rows"></tbody></table></div></article>
         </div>
+        <article class="panel form-panel model-lab">
+          <header><h2>Архив OCR 0.4–0.5</h2><a class="secondary compact" href="/research-artifacts/validation-notes">Отчёт</a></header>
+          <div class="artifact-links" id="research-links"></div>
+          <div class="views archive-grid" id="research-figures"></div>
+        </article>
+      </section>
+
+      <section id="physical" class="section" aria-labelledby="physical-title" hidden>
+        <div class="section-heading"><div><h1 id="physical-title">Физические испытания</h1><p>Съёмка и разметка согласованных учебных макетов</p></div><span class="pill" id="physical-fpv-badge">FPV · NOT RUN</span></div>
+        <div class="overview-grid">
+          <article class="panel form-panel"><header><h2>Комплект оператора</h2></header><div class="fields">
+            <a class="secondary" href="/research-artifacts/physical-kit">Открыть лист A4</a>
+            <a class="secondary" href="/research-artifacts/physical-catalog" download>Скачать эталоны и план съёмки</a>
+            <a class="secondary" href="/research-artifacts/fpv-guide">Инструкция первого запуска</a>
+          </div></article>
+          <article class="panel form-panel"><header><h2>Разметка фотографий</h2></header><div class="fields">
+            <p id="physical-count" role="status">Загрузка локальной сессии…</p>
+            <a class="primary secondary" href="/physical-tool/" target="_blank" rel="noopener">Открыть инструмент разметки</a>
+            <a class="secondary" href="/physical-tool/manifest.json" download>Скачать манифест сессии</a>
+          </div></article>
+        </div>
       </section>
 
       <section id="settings" class="section" aria-labelledby="settings-title" hidden>
@@ -113,8 +208,8 @@
             <label><input id="fusion" type="checkbox"> Сопоставлять последовательные кадры</label></div>
           </article>
           <article class="panel form-panel"><header><h2>Параметры V4L2</h2></header><div class="fields pair">
-            <label>Ширина<input id="camera-width" type="number" min="160" max="3840" required></label><label>Высота<input id="camera-height" type="number" min="120" max="2160" required></label>
-            <label>FPS<input id="camera-fps" type="number" min="1" max="120" required></label><label>Формат<select id="camera-fourcc"><option>YUYV</option><option>MJPG</option></select></label>
+            <label>Ширина<input id="camera-width" type="number" min="16" max="4096" required></label><label>Высота<input id="camera-height" type="number" min="8" max="4096" required></label>
+            <label>FPS<input id="camera-fps" type="number" min="1" max="240" step="any" required></label><label>Формат<select id="camera-fourcc"><option>YUYV</option><option>MJPG</option><option>UYVY</option><option>JPEG</option><option>RGB3</option><option>BGR3</option><option>GREY</option></select></label>
           </div></article>
           <div class="settings-actions"><button type="submit" class="primary">Применить</button><button type="button" class="secondary" id="restore-settings">Восстановить исходные</button><p class="notice" id="settings-status" role="status"></p></div>
         </form>

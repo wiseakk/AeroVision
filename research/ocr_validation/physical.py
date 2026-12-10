@@ -15,7 +15,7 @@ from uuid import UUID, uuid4
 import cv2
 import numpy as np
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -100,8 +100,6 @@ class PhysicalSession:
             (self.root / folder).mkdir(exist_ok=True)
         if not self.path.exists():
             self.write({"schema": 1, "kind": "physical_teaching_props", "catalog_sha256": digest(CATALOG), "samples": []})
-        else:
-            self.read()
 
     def read(self) -> dict:
         if not self.path.exists() and not self.checksum.exists():
@@ -176,11 +174,20 @@ def create_app(root: Path, pending: Path) -> FastAPI:
     session = PhysicalSession(root)
     session.initialize()
     app = FastAPI(title="AeroVision · физические макеты", docs_url=None, redoc_url=None, openapi_url=None)
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
+
+    @app.exception_handler(ValueError)
+    @app.exception_handler(OSError)
+    def session_error(request: Request, error):
+        return JSONResponse({"detail": str(error)}, status_code=422)
 
     @app.get("/")
     def page():
         return FileResponse(Path(__file__).with_name("physical.html"), media_type="text/html")
+
+    @app.get("/assets/{filename}")
+    def assets(filename: Literal["physical.css", "physical.js"]):
+        return FileResponse(Path(__file__).with_name(filename))
 
     @app.get("/api/session")
     def current():
@@ -200,6 +207,7 @@ def create_app(root: Path, pending: Path) -> FastAPI:
             token = uuid4()
 
             def stage():
+                pending.mkdir(mode=0o700, exist_ok=True)
                 (pending / f"{token.hex}.png").write_bytes(encode_png(decode_photo(blob)))
 
             await run_in_threadpool(stage)

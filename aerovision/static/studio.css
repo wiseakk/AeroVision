@@ -144,3 +144,30 @@ progress { width: 100%; height: 12px; }
 .diagnostic-area td { white-space: normal; }
 .diagnostic-area .ocr-characters { font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
 #diagnostic-areas > p { padding: 10px 15px; }
+
+.overview-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr)); gap: 12px; }
+.overview-grid .fields > a { justify-self: start; max-width: 100%; }
+.fpv-inputs { grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr)); padding-top: 13px; }
+.fpv-inputs .file-field { grid-column: span 2; }
+.fpv-inventory { padding: 0 15px 12px; }
+.fpv-inventory summary { cursor: pointer; color: var(--muted); font-size: 12px; }
+.fpv-inventory ul { margin: 6px 0; padding-left: 20px; font-size: 12px; overflow-wrap: anywhere; }
+.fpv-layout { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(265px, 1fr); gap: 12px; align-items: start; }
+.fpv-layout .screen { aspect-ratio: 3 / 2; }
+.fpv-layout .screen img { width: 100%; height: 100%; object-fit: contain; display: block; min-height: 0; }
+.fpv-detail { padding: 0 14px 14px; }
+.fpv-values { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin: 0 0 10px; font-size: 12px; }
+.fpv-values dt { color: var(--muted); }
+.fpv-values dd { margin: 0; font: 12px/1.5 ui-monospace, monospace; text-align: right; }
+.model-lab { margin-top: 14px; }
+.model-note { padding: 6px 15px; }
+.model-crop:empty { display: none; }
+.model-crop img { display: block; max-width: min(440px, 95%); max-height: 120px; margin: 0 15px 10px; }
+.artifact-links { padding: 0 15px 12px; display: flex; gap: 6px; flex-wrap: wrap; }
+.archive-grid { padding: 0 15px 14px; }
+.archive-grid figure { margin: 0; min-width: 0; }
+.archive-grid img { width: 100%; max-height: 445px; object-fit: contain; background: var(--inset); border-radius: 6px; display: block; }
+.archive-grid figcaption { color: var(--muted); margin: 6px 0; }
+@media (max-width: 960px) { .fpv-layout { grid-template-columns: 1fr; } }
+@media (max-width: 540px) { .archive-grid { grid-template-columns: 1fr; } }
+@media (max-width: 460px) { .fpv-inputs .file-field { grid-column: 1 / -1; } }

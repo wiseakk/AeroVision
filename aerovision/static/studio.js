@@ -715,6 +715,7 @@ async function init() {
   showSection();
   try {
     defaults = await (await request("/api/settings")).json();
+    $("sidebar-version").textContent = defaults.version;
     settings = {camera: clone(defaults.camera), processing: clone(defaults.processing)};
     try {
       const saved = JSON.parse(localStorage.getItem("aerovision.settings.01"));

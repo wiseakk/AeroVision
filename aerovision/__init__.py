@@ -1,4 +1,4 @@
-"""AeroVision 0.1 Alpha."""
+"""AeroVision Studio."""
 
 import os
 
@@ -6,4 +6,4 @@ import os
 # ONNX Runtime считывает флаг при импорте.
 os.environ["ORT_DISABLE_TELEMETRY"] = "1"
 
-__version__ = "0.2.0"
+__version__ = "0.6.0"

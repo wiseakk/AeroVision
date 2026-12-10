@@ -1,5 +1,6 @@
 model_dir = "models"
 data_dir = "data"
+experimental_ocr = "exports/ocr-training/compact-ocr.onnx"
 max_upload_mib = 256
 
 [processing]
