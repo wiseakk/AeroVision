@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "production_revision": "d6a89ec",
+  "device": "cpu",
+  "recognition_threshold": 0.55,
+  "tesseract_version": "5.5.4",
+  "omp_thread_limit": 1,
+  "opencv_threads": 2,
+  "warmup_frames": 5,
+  "paired_resamples": 5000,
+  "paired_seed": 30311,
+  "filters": {
+    "raw": [],
+    "denoise": ["denoise"],
+    "clahe": ["contrast"],
+    "sharpen": ["sharpen"],
+    "stripes": ["stripes"],
+    "denoise_clahe": ["denoise", "contrast"],
+    "standard": ["denoise", "contrast", "sharpen"],
+    "all": ["denoise", "contrast", "sharpen", "stripes"]
+  }
+}

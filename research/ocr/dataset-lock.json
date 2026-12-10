@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "renderer": {
+    "librsvg": "rsvg-convert version 2.63.4",
+    "opencv": "4.13.0",
+    "numpy": "2.4.4",
+    "fonts": {
+      "DejaVu Sans": {
+        "filename": "DejaVuSans-Bold.ttf",
+        "sha256": "b5d64817b6331723b5e59eaaa6db90057cbed58e9733f65687f110638192359f"
+      },
+      "DejaVu Sans Mono": {
+        "filename": "DejaVuSansMono-Bold.ttf",
+        "sha256": "738db66c1f30008ddc331e46ba373f0b28c9455f54f0174e4aee670d6999193a"
+      },
+      "Liberation Sans": {
+        "filename": "LiberationSans-Bold.ttf",
+        "sha256": "769673c4355020b1e28a14c366a152da410ab6b16239fe883ebc35b73624835b"
+      },
+      "Noto Sans": {
+        "filename": "NotoSans-Bold.ttf",
+        "sha256": "1df075a380fc7cb898acf64c1f7b3b4dd780de3caa860178bf929de35817a913"
+      }
+    }
+  },
+  "splits": {
+    "dev": {
+      "manifest_sha256": "e97aeccc3252a9d76b8747e77d229cd2ec7c5dd49312703edd454fe836ff61ec",
+      "positives": 96,
+      "negatives": 48
+    },
+    "final": {
+      "manifest_sha256": "44b714c41ed005cb4cefbc18ce029f579600c839b7ebc21b0bffe1759c9a686f",
+      "positives": 240,
+      "negatives": 96
+    }
+  }
+}

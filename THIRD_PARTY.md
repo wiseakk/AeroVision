@@ -32,3 +32,14 @@
 | uv, curl | MIT или Apache-2.0 для uv, curl license для curl. [Astral](https://github.com/astral-sh/uv), [curl](https://curl.se/docs/copyright.html). |
 | Linux V4L2 | Системный интерфейс Linux. [Документация ядра](https://www.kernel.org/doc/html/latest/userspace-api/media/v4l/vidioc-querycap.html). |
 | librsvg, DejaVu Sans, DejaVu Sans Mono | Генерация независимых цифровых сцен и печатной карточки. librsvg распространяется по LGPL и вызывается как системная программа. DejaVu сохраняет лицензию Bitstream Vera и уведомления авторов глифов. [GNOME librsvg](https://gnome.pages.gitlab.gnome.org/librsvg/), [DejaVu Fonts](https://github.com/dejavu-fonts/dejavu-fonts/blob/master/LICENSE). |
+
+## OCR Research 0.3
+
+Эти компоненты используются только исследовательскими скриптами. Рабочий PP-OCRv5 eslav описан в таблице выше. Ревизии и SHA-256 всех OCR-файлов закреплены в [assets.json](research/ocr/assets.json).
+
+| Компонент | Источник и лицензия |
+|---|---|
+| CCT-XS v2 Global | Авторские ONNX и YAML из [релиза arg-plates](https://github.com/ankandrew/fast-plate-ocr/releases/tag/arg-plates), MIT для кода и весов по [уточнению автора](https://github.com/ankandrew/fast-plate-ocr/issues/98). Автор fast-plate-ocr — ankandrew. Исследование получает только веса и конфигурацию. Перечень регионов в конфигурации не включает Россию. |
+| Tesseract OCR 5.5.4 и tessdata_best eng | Apache-2.0. [Движок Tesseract](https://github.com/tesseract-ocr/tesseract/tree/5.5.4), [английские веса tessdata_best на ревизии 9ddc24e](https://github.com/tesseract-ocr/tessdata_best/tree/9ddc24e750eec0994223a9edc3fcb434a2244f3b). Используется системная libtesseract с её зависимостью Leptonica. [Руководство Tesseract](https://tesseract-ocr.github.io/tessdoc/) |
+| Liberation Sans и Noto Sans | SIL Open Font License 1.1. [Liberation Fonts](https://github.com/liberationfonts/liberation-fonts/blob/main/LICENSE), [Noto Fonts](https://github.com/notofonts/latin-greek-cyrillic/blob/main/OFL.txt). Две гарнитуры DejaVu с исходным авторством указаны выше. |
+| Matplotlib 3.10.8 | Лицензия Matplotlib Development Team на основе PSF. [Авторство и лицензия](https://matplotlib.org/stable/project/license.html). Зависимости и версии выделены в [research.txt](requirements/research.txt), их оригинальные уведомления поставляются в колёсах. |
