@@ -31,6 +31,7 @@ async function initialize() {
 }
 $("preset").addEventListener("change", applyPreset);
 function resetImage() {
+  if (token) fetch("./api/photo/" + token, {method: "DELETE", keepalive: true}).catch(() => {});
   token = null;
   ready = false;
   start = null;
@@ -115,13 +116,17 @@ form.addEventListener("submit", async event => {
   $("submit").disabled = true;
   $("file").disabled = true;
   try {
-    const saved = await request("./api/annotation", {method: "POST", body: JSON.stringify(body),
+    const saved = await request("./api/annotation", {method: "POST", body: JSON.stringify(body), keepalive: true,
       headers: {"Content-Type": "application/json"}});
     $("count").value = saved.count;
     $("file").value = "";
+    token = null;
     resetImage();
     message("Вырезка сохранена. Можно импортировать следующий кадр.");
   } catch (error) { $("submit").disabled = false; message("", error.message); }
   finally { $("file").disabled = false; }
+});
+window.addEventListener("pagehide", () => {
+  if (token && !$("submit").disabled) fetch("./api/photo/" + token, {method: "DELETE", keepalive: true}).catch(() => {});
 });
 initialize();

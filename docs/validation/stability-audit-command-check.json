@@ -1,0 +1,41 @@
+{
+  "scenario": "mixed",
+  "source": "synthetic_video_file",
+  "physical_fpv": "NOT RUN",
+  "video_sha256": "fc84290c9b45bdde6c31f7778400361af26fcc679abaa271670f3a8d027dfe68",
+  "seconds": 180.03483403600012,
+  "packets": 4376,
+  "display_poll_interval_s": 0.15,
+  "previews_consumed": 1190,
+  "previews_skipped_by_slow_consumer": 3152,
+  "states": [
+    "streaming",
+    "waiting"
+  ],
+  "reconnect_attempts": 1,
+  "rss_initial_mib": 88.12109375,
+  "rss_peak_sampled_mib": 98.08984375,
+  "rss_final_mib": 98.06640625,
+  "rss_steady_first_quarter_median_mib": 97.958984375,
+  "rss_steady_last_quarter_median_mib": 98.06640625,
+  "peak_preview_slots_sampled": 1,
+  "fds_before_after": [
+    4,
+    4
+  ],
+  "threads_before_after": [
+    32,
+    32
+  ],
+  "sampled_pipeline_p50_ms": 0.7881465000991739,
+  "final_metrics": {
+    "received": 4376,
+    "invalid": 30,
+    "sequence_gaps": 90,
+    "fps": 25.256313290937943,
+    "interval_mean_ms": 39.59406064062421,
+    "interval_std_ms": 16.06964220053025,
+    "freeze_events": 30,
+    "black_events": 29
+  }
+}

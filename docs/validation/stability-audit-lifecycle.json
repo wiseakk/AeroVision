@@ -1,0 +1,11 @@
+{
+  "listening_ips": [
+    "127.0.0.1"
+  ],
+  "interrupted_upload_cleanup_ms": 120.13,
+  "interrupted_video_response_cleanup_ms": 120.15,
+  "browser_leave_legacy_monitor_cleanup_ms": 123.49,
+  "firefox_separate_tabs_fpv_and_cuda_ocr": true,
+  "browser_leave_fpv_cleanup_ms": 120.16,
+  "staged_files_after_cancel": 0
+}

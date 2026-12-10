@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Lock
-from time import perf_counter
+from time import perf_counter, time
 from typing import Literal
 from uuid import UUID, uuid4
 
@@ -19,6 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.requests import ClientDisconnect
 import uvicorn
 
 from research.ocr.evaluate import to_csv
@@ -30,6 +31,8 @@ from .print_sheet import CATALOG, catalog
 
 MAX_UPLOAD = 32 * 1024**2
 MAX_PIXELS = 52_000_000
+MAX_PENDING = 8
+PENDING_TTL = 15 * 60
 
 
 class Conditions(BaseModel):
@@ -199,19 +202,32 @@ def create_app(root: Path, pending: Path) -> FastAPI:
         if request.headers.get("content-type") != "application/octet-stream":
             raise HTTPException(415, "Передайте исходные байты JPEG или PNG.")
         blob = bytearray()
-        async for part in request.stream():
-            if len(blob) + len(part) > MAX_UPLOAD:
-                raise HTTPException(413, "Выберите JPEG или PNG до 32 МиБ.")
-            blob.extend(part)
         try:
+            async for part in request.stream():
+                if len(blob) + len(part) > MAX_UPLOAD:
+                    raise HTTPException(413, "Выберите JPEG или PNG до 32 МиБ.")
+                blob.extend(part)
             token = uuid4()
 
             def stage():
-                pending.mkdir(mode=0o700, exist_ok=True)
-                (pending / f"{token.hex}.png").write_bytes(encode_png(decode_photo(blob)))
+                with session.lock:
+                    existing = []
+                    expired = time() - PENDING_TTL
+                    for path in pending.glob("*.png"):
+                        if path.stat().st_mtime < expired:
+                            path.unlink()
+                        else:
+                            existing.append(path)
+                    if len(existing) >= MAX_PENDING:
+                        raise HTTPException(429, "Слишком много неразмеченных фото. Сохраните или закройте открытые фото.")
+                    image = encode_png(decode_photo(blob))
+                    pending.mkdir(mode=0o700, exist_ok=True)
+                    (pending / f"{token.hex}.png").write_bytes(image)
 
             await run_in_threadpool(stage)
             return {"token": str(token)}
+        except ClientDisconnect as error:
+            raise HTTPException(400, "Загрузка фотографии прервана.") from error
         except ValueError as error:
             raise HTTPException(422, str(error)) from error
 
@@ -221,6 +237,12 @@ def create_app(root: Path, pending: Path) -> FastAPI:
         if not path.is_file():
             raise HTTPException(404, "Фото отсутствует. Импортируйте его ещё раз.")
         return FileResponse(path, media_type="image/png", headers={"Cache-Control": "no-store"})
+
+    @app.delete("/api/photo/{token}", status_code=204)
+    def discard(token: UUID):
+        with session.lock:
+            (pending / f"{token.hex}.png").unlink(missing_ok=True)
+        return Response(status_code=204)
 
     @app.post("/api/annotation")
     def annotation(value: Annotation):

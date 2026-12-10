@@ -14,6 +14,7 @@ from uuid import uuid4
 import cv2
 import numpy as np
 
+from .capture import file_capture
 from .config import CameraOptions
 from .domain import AeroVisionError
 from .v4l2 import FORMATS, KernelSource, Packet, kernel_error, v4l2_inventory
@@ -37,7 +38,7 @@ class Replay:
 
     @contextmanager
     def open(self):
-        capture = cv2.VideoCapture(str(self.path), cv2.CAP_FFMPEG)
+        capture = file_capture(self.path)
         try:
             if not capture.isOpened():
                 raise AeroVisionError("Видеофайл повреждён или его формат не поддерживается.")
@@ -113,6 +114,7 @@ class DeviceSource:
         if camera.fourcc not in FORMATS:
             raise AeroVisionError("Формат недоступен для предпросмотра в мониторе.")
         self.path, self.identity, self.camera = path, device["identity"], camera
+        self.bus = device.get("bus")
         self.attempted = False
 
     def open(self):
@@ -130,7 +132,7 @@ class DeviceSource:
                                           else "Выбранный приёмник отсутствует. Ожидаю переподключения.")
                 path = matching[0]
                 self.path = path
-        return KernelSource(Path(path), self.camera, self.identity)
+        return KernelSource(Path(path), self.camera, self.identity, self.bus)
 
 
 class Measurements:
@@ -319,10 +321,17 @@ class MonitorSlot:
         self.lock = Lock()
         self.active = None
 
+    def _check_available(self):
+        if self.active and self.active.thread.is_alive():
+            raise AeroVisionError("Активен другой сеанс FPV-монитора. Остановите его перед новым захватом.")
+
+    def ensure_available(self):
+        with self.lock:
+            self._check_available()
+
     def start(self, factory, kind, *, cleanup=None):
         with self.lock:
-            if self.active and self.active.thread.is_alive():
-                raise AeroVisionError("Активен другой сеанс FPV-монитора. Остановите его перед новым захватом.")
+            self._check_available()
             self.active = Monitor(factory, kind, cleanup=cleanup)
             self.active.thread.start()
             return self.active.id
@@ -333,7 +342,10 @@ class MonitorSlot:
 
     def close(self, identity=None):
         with self.lock:
-            if self.active and (identity is None or self.active.id == identity):
-                self.active.close()
-                if not self.active.thread.is_alive():
-                    self.active = None
+            active = self.active
+            if active is None or (identity is not None and active.id != identity):
+                return
+        active.close()
+        with self.lock:
+            if self.active is active and not active.thread.is_alive():
+                self.active = None

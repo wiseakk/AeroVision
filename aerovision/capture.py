@@ -1,10 +1,11 @@
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
 from dataclasses import dataclass
 import fcntl
 import os
 from pathlib import Path
 import re
 import struct
+from threading import Lock
 from typing import Iterator
 
 import cv2
@@ -22,6 +23,8 @@ VIDEO_CAPTURE_MPLANE = 0x00001000
 MEMORY_TO_MEMORY = 0x0000C000
 READWRITE = 0x01000000
 STREAMING = 0x04000000
+_CAMERA_LOCK = Lock()
+_CAMERAS_IN_USE: set[str] = set()
 
 
 @dataclass(frozen=True)
@@ -90,13 +93,39 @@ def decode_image(path: Path) -> Frame:
 
 
 @contextmanager
-def open_video(path: Path, camera: CameraOptions | None = None) -> Iterator[cv2.VideoCapture]:
-    if camera and str(path) not in {device.path for device in devices()}:
-        raise AeroVisionError("Интерфейс видеозахвата V4L2 недоступен.")
-    backend = cv2.CAP_V4L2 if camera else cv2.CAP_FFMPEG
-    capture = cv2.VideoCapture(str(path), backend)
+def reserve_camera(path: Path, bus: str | None):
+    keys = {str(path.resolve())}
+    if bus:
+        keys.add("bus:" + bus)
+    with _CAMERA_LOCK:
+        if not _CAMERAS_IN_USE.isdisjoint(keys):
+            raise AeroVisionError("Устройство занято другим сеансом Studio. Остановите его перед захватом.")
+        _CAMERAS_IN_USE.update(keys)
     try:
+        yield
+    finally:
+        with _CAMERA_LOCK:
+            _CAMERAS_IN_USE.difference_update(keys)
+
+
+def file_capture(path: Path) -> cv2.VideoCapture:
+    return cv2.VideoCapture(str(path), cv2.CAP_FFMPEG,
+                            [cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 3000, cv2.CAP_PROP_READ_TIMEOUT_MSEC, 3000])
+
+
+@contextmanager
+def open_video(path: Path, camera: CameraOptions | None = None) -> Iterator[cv2.VideoCapture]:
+    with ExitStack() as cleanup:
+        if camera:
+            device = inspect_device(path)
+            if device is None:
+                raise AeroVisionError("Интерфейс видеозахвата V4L2 недоступен. Проверьте подключение и права доступа.")
+            cleanup.enter_context(reserve_camera(path, device.bus))
+        capture = cv2.VideoCapture(str(path), cv2.CAP_V4L2) if camera else file_capture(path)
+        cleanup.callback(capture.release)
         if not capture.isOpened():
+            if camera:
+                raise AeroVisionError("Не удалось открыть выбранное устройство. Проверьте, не занято ли оно другой программой.")
             raise AeroVisionError("Не удалось открыть выбранный источник видео.")
         if camera:
             capture.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*camera.fourcc))
@@ -105,8 +134,6 @@ def open_video(path: Path, camera: CameraOptions | None = None) -> Iterator[cv2.
             capture.set(cv2.CAP_PROP_FPS, camera.fps)
             capture.set(cv2.CAP_PROP_BUFFERSIZE, 1)
         yield capture
-    finally:
-        capture.release()
 
 
 def read_frames(capture: cv2.VideoCapture, *, live: bool) -> Iterator[tuple[int, float | None, Frame]]:

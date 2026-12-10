@@ -17,7 +17,8 @@ from time import monotonic
 import cv2
 import numpy as np
 
-from .capture import CAPABILITY, DEVICE_CAPS, MEMORY_TO_MEMORY, STREAMING, VIDEO_CAPTURE, VIDEO_CAPTURE_MPLANE, VIDIOC_QUERYCAP, usb_id
+from .capture import CAPABILITY, DEVICE_CAPS, MEMORY_TO_MEMORY, STREAMING, VIDEO_CAPTURE, VIDEO_CAPTURE_MPLANE, VIDIOC_QUERYCAP
+from .capture import reserve_camera, usb_id
 from .config import CameraOptions
 from .domain import AeroVisionError, Frame
 
@@ -174,8 +175,9 @@ def buffer(index=0):
 
 
 class KernelSource:
-    def __init__(self, path: Path, camera: CameraOptions, identity: str | None):
+    def __init__(self, path: Path, camera: CameraOptions, identity: str | None, bus: str | None = None):
         self.path, self.camera, self.identity = path, camera, identity
+        self.bus = bus
         self.resources = ExitStack()
         self.maps = []
         self.settings = {}
@@ -184,6 +186,7 @@ class KernelSource:
         if os.uname().machine != "x86_64":
             raise AeroVisionError("MMAP-захват этой сборки рассчитан на Linux x86-64.")
         try:
+            self.resources.enter_context(reserve_camera(self.path, self.bus))
             fd = self.resources.enter_context(opened(self.path, os.O_RDWR))
             driver, label, bus, flags = capability(fd)
             if self.identity and self.identity != f"{driver}|{bus}|{label}|{usb_id(self.path) or ''}":

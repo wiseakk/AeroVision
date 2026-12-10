@@ -46,11 +46,13 @@ function showSection() {
     else link.removeAttribute("aria-current");
   }
   $("section-label").textContent = active.lastChild.textContent.trim();
+  if (active.dataset.section !== "monitoring") monitoring?.abort();
   if (active.dataset.section === "research" && defaults) refreshResearch();
   if (active.dataset.section === "laboratory") {
     if (defaults && !$("lab-clean").firstChild) refreshLab();
   } else {
     clearTimeout(labTimer);
+    labRequest?.abort();
   }
 }
 
@@ -675,6 +677,7 @@ function showModels(info, announce = false) {
 
 function bindEvents() {
   window.addEventListener("hashchange", showSection);
+  window.addEventListener("pagehide", () => { monitoring?.abort(); labRequest?.abort(); });
   window.addEventListener("resize", drawChart);
   $("source-kind").addEventListener("change", updateSource);
   $("source-form").addEventListener("submit", startSource);

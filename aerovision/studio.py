@@ -23,6 +23,7 @@ from pydantic import Field, ValidationError
 from starlette.background import BackgroundTask
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.requests import ClientDisconnect
 
 from research.ocr_validation.physical import create_app as create_physical_app
 
@@ -114,9 +115,9 @@ def result_payload(pipeline: Pipeline, result: Result, *, fusion: Fusion | None 
 def stream_frames(settings: Settings, source: Path, processing: ProcessingOptions,
                   camera: CameraOptions | None):
     try:
-        pipeline = Pipeline(settings.model_dir, processing)
-        fusion = Fusion() if processing.fusion else None
         with open_video(source, camera) as capture:
+            pipeline = Pipeline(settings.model_dir, processing)
+            fusion = Fusion() if processing.fusion else None
             rate = capture.get(cv2.CAP_PROP_FPS)
             started = perf_counter()
             for index, pts, frame in read_frames(capture, live=camera is not None):
@@ -133,15 +134,32 @@ def stream_frames(settings: Settings, source: Path, processing: ProcessingOption
         yield {"type": "error", "message": "Ошибка видеопотока. Подробности записаны в журнал сервера."}
 
 
-async def stream_response(iterator, temporary: TemporaryDirectory | None = None):
+async def stream_response(iterator):
     try:
         while (item := await anyio.to_thread.run_sync(next, iterator, None)) is not None:
             yield json.dumps(item, ensure_ascii=False, allow_nan=False).encode("utf-8") + b"\n"
     finally:
         with anyio.CancelScope(shield=True):
             await anyio.to_thread.run_sync(iterator.close)
-            if temporary:
-                await anyio.to_thread.run_sync(temporary.cleanup)
+
+
+class VideoStream(StreamingResponse):
+    def __init__(self, iterator, temporary: TemporaryDirectory | None = None):
+        super().__init__(stream_response(iterator), media_type="application/x-ndjson")
+        self.temporary = temporary
+
+    async def __call__(self, scope, receive, send):
+        try:
+            await super().__call__(scope, receive, send)
+        except ClientDisconnect:
+            pass
+        finally:
+            with anyio.CancelScope(shield=True):
+                try:
+                    await self.body_iterator.aclose()
+                finally:
+                    if self.temporary:
+                        await anyio.to_thread.run_sync(self.temporary.cleanup)
 
 
 class BenchmarkJob:
@@ -279,9 +297,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await store_upload(request, path, settings.max_upload_mib * 1024**2)
             if kind == "video":
                 iterator = stream_frames(settings, path, processing, None)
-                response = StreamingResponse(stream_response(iterator, temporary),
-                                             media_type="application/x-ndjson",
-                                             background=BackgroundTask(temporary.cleanup))
+                response = VideoStream(iterator, temporary)
                 handed_off = True
                 return response
 
@@ -302,7 +318,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(422, "Недопустимый номер интерфейса.")
         path = Path(f"/dev/video{number}")
         iterator = stream_frames(settings, path, processing, camera)
-        return StreamingResponse(stream_response(iterator), media_type="application/x-ndjson")
+        return VideoStream(iterator)
 
     @app.post("/api/sample")
     def sample_frame(processing: ProcessingOptions, diagnostics: bool = False):

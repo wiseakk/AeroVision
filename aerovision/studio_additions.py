@@ -52,16 +52,19 @@ class FPVRequest(Options):
 
 async def store_upload(request: Request, path: Path, limit: int):
     size = 0
+    file = await anyio.open_file(path, "wb")
     try:
-        async with await anyio.open_file(path, "wb") as file:
-            async for chunk in request.stream():
-                size += len(chunk)
-                if size > limit:
-                    raise HTTPException(413, "Файл превышает настроенный лимит.")
-                if chunk:
-                    await file.write(chunk)
+        async for chunk in request.stream():
+            size += len(chunk)
+            if size > limit:
+                raise HTTPException(413, "Файл превышает настроенный лимит.")
+            if chunk:
+                await file.write(chunk)
     except ClientDisconnect as error:
         raise HTTPException(400, "Загрузка файла прервана.") from error
+    finally:
+        with anyio.CancelScope(shield=True):
+            await file.aclose()
     if not size:
         raise HTTPException(422, "Файл пуст.")
 
@@ -146,6 +149,7 @@ def router(settings: Settings, slot: MonitorSlot, preview) -> APIRouter:
     async def playback(request: Request, suffix: str = ".avi",
                        scenario: Literal["normal", "jitter", "drops", "freeze", "corrupt", "disconnect", "blackout", "mixed"] = "normal",
                        loop: bool = False):
+        slot.ensure_available()
         safe_suffix = suffix.lower() if re.fullmatch(r"\.[a-zA-Z0-9]{1,6}", suffix) else ".bin"
         temporary = TemporaryDirectory(prefix="aerovision-fpv-")
         path = Path(temporary.name) / ("replay" + safe_suffix)
