@@ -8,8 +8,10 @@
   <link rel="stylesheet" href="/static/studio.css">
   <script src="/static/studio.js" defer></script>
   <script src="/static/studio-research.js" defer></script>
+  <script src="/static/studio-center.js" defer></script>
 </head>
 <body>
+  <a id="skip-navigation" class="skip-navigation" href="#main-content">К содержимому</a>
   <div class="shell">
     <aside class="sidebar">
       <a class="brand" href="#overview"><span class="brand-icon" aria-hidden="true">⌖</span><span>AeroVision<small>STUDIO</small></span></a>
@@ -18,13 +20,13 @@
         <a href="#fpv" data-section="fpv"><span class="nav-icon" aria-hidden="true">◉</span>FPV-монитор</a>
         <a href="#monitoring" data-section="monitoring"><span class="nav-icon" aria-hidden="true">⌗</span>Распознавание</a>
         <a href="#laboratory" data-section="laboratory"><span class="nav-icon" aria-hidden="true">◇</span>Лаборатория</a>
-        <a href="#research" data-section="research"><span class="nav-icon" aria-hidden="true">▥</span>Исследование</a>
+        <a href="#research" data-section="research"><span class="nav-icon" aria-hidden="true">▥</span>Исследования</a>
         <a href="#physical" data-section="physical"><span class="nav-icon" aria-hidden="true">▤</span>Физические испытания</a>
         <a href="#settings" data-section="settings"><span class="nav-icon" aria-hidden="true">⚙</span>Настройки</a>
       </nav>
       <footer><span class="status-dot"></span> Локальная обработка <small id="sidebar-version">—</small></footer>
     </aside>
-    <main>
+    <main id="main-content" tabindex="-1">
       <header class="topbar"><span>AeroVision Studio</span><span class="breadcrumb" aria-hidden="true">/</span><strong id="section-label">Обзор</strong><span id="runtime-top" class="pill top-status">Проверка моделей</span></header>
       <div id="startup-error" class="notice error" role="alert" hidden></div>
 
@@ -150,7 +152,22 @@
       </section>
 
       <section id="research" class="section" aria-labelledby="research-title" hidden>
-        <div class="section-heading"><div><h1 id="research-title">Исследование</h1><p>Воспроизводимое сравнение базового режима и Enhance</p></div></div>
+        <div class="section-heading"><div><h1 id="research-title">Исследования</h1><p>Воспроизводимое сравнение базового режима и Enhance</p></div></div>
+        <article class="panel form-panel research-center">
+          <header><h2>Исследовательские результаты</h2><a class="secondary compact" href="/research-artifacts/research-data" download="aerovision-research.json">Экспорт JSON</a></header>
+          <div class="fields pair">
+            <label>Выборка<select id="research-dataset" disabled></select></label>
+            <label>Устройство<select id="research-device" disabled></select></label>
+          </div>
+          <p id="research-center-status" class="notice model-note" role="status">Загрузка отчётов…</p>
+          <div class="table-wrap" tabindex="0" aria-label="Сравнение моделей"><table id="research-score-table">
+            <thead><tr><th>Модель</th><th>CER до / после</th><th>Точно</th><th>Ошибочно принято</th><th>Отказы</th><th>Ложные чтения</th><th>p50 / p95, мс</th><th>Вес файла</th><th>Параметры</th></tr></thead>
+            <tbody id="research-score-rows"></tbody>
+          </table></div>
+          <p class="muted model-note">CER после валидации учитывает отказы как пустые строки. Значения времени относятся к выбранному исследованию и устройству.</p>
+          <p class="notice model-note" id="research-limitations"></p>
+          <details class="fpv-inventory"><summary>История версий и стабильность</summary><ul id="research-timeline"></ul><ul id="research-stability"></ul></details>
+        </article>
         <form id="benchmark-form" class="panel form-panel">
           <header><h2>Параметры эксперимента</h2><button type="submit" class="primary" id="start-benchmark">Запустить benchmark</button></header>
           <div class="fields benchmark-fields">

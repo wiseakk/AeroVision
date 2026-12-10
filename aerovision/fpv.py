@@ -307,7 +307,8 @@ class Monitor:
             self.condition.wait_for(lambda: self.version > after or self.stop_event.is_set(), timeout=wait)
             frame = self.latest if self.latest is not None and self.latest["index"] > frame_after else None
             return {"version": self.version, "kind": self.kind, "state": self.state, "message": self.message,
-                    "settings": self.settings, "metrics": self.metrics, "frame": frame, "reconnects": self.reconnects}
+                    "settings": self.settings, "metrics": self.metrics, "frame": frame, "reconnects": self.reconnects,
+                    "preview_slots": int(self.latest is not None)}
 
     def close(self):
         self.stop_event.set()

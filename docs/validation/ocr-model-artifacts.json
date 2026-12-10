@@ -1,0 +1,22 @@
+{
+  "ppocr": {
+    "bytes": 7887627,
+    "sha256": "b3018ef2b09a0250b6e0c8e871c927098363e5fd4df890cc68e8358eb0aaf1bd",
+    "parameters": null
+  },
+  "cct": {
+    "bytes": 3344292,
+    "sha256": "8031afb5fdc6b4d80462c9d542f1284ebd2cfddf5dbacd62609848d7e2855f44",
+    "parameters": null
+  },
+  "tesseract": {
+    "bytes": 15400601,
+    "sha256": "8280aed0782fe27257a68ea10fe7ef324ca0f8d85bd2fd145d1c2b560bcb66ba",
+    "parameters": null
+  },
+  "custom": {
+    "bytes": 614451,
+    "sha256": "ec13430b6e045ed92012370324b8258a26d7ff36f08dcfaa943ac73ee30a60bb",
+    "parameters": 152815
+  }
+}

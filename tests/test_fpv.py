@@ -136,7 +136,7 @@ class TestFPVRoutes(unittest.TestCase):
             fixture(video)
             app = create_app(Settings(data_dir=root / "data", model_dir=root / "missing", experimental_ocr=root / "missing.onnx"))
             with TestClient(app) as client:
-                self.assertEqual(client.get("/api/settings").json()["version"], "0.6.1")
+                self.assertEqual(client.get("/api/settings").json()["version"], "0.7.0")
                 self.assertIn("devices", client.get("/api/fpv/devices").json())
                 self.assertEqual(client.post("/api/fpv/device", json={"path": "/dev/video999999"}).status_code, 422)
                 self.assertEqual(client.get("/physical-tool/api/session").json()["count"], 0)

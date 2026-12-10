@@ -4,6 +4,7 @@ import argparse
 from collections import Counter
 import csv
 import json
+import os
 from pathlib import Path
 from statistics import median
 import subprocess
@@ -13,6 +14,7 @@ import threading
 from time import monotonic, sleep
 
 import httpx
+import numpy as np
 import psutil
 
 from aerovision.config import ROOT
@@ -51,8 +53,10 @@ def start_studio(directory: Path, port: int, stream, *, weights=True):
         "settings.experimental_ocr=settings.experimental_ocr if sys.argv[3]=='1' else path/'absent.onnx'; "
         "uvicorn.run(create_app(settings), host='127.0.0.1', port=int(sys.argv[2]), access_log=False)"
     )
+    scratch = directory / "scratch"
+    scratch.mkdir(parents=True, exist_ok=True)
     return subprocess.Popen([sys.executable, "-c", setup, str(directory), str(port), str(int(weights))],
-                            cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT)
+                            cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT, env=os.environ | {"TMPDIR": str(scratch)})
 
 
 def client(port):
@@ -164,7 +168,11 @@ class Browser:
             self.log.close()
 
 
-def run(output: Path, seconds: int, port: int, gecko: Path | None, cycle: float):
+def percentiles(values):
+    return {f"p{q}": float(np.percentile(values, q)) for q in (50, 95, 99)} if values else {}
+
+
+def run(output: Path, seconds: int, port: int, gecko: Path | None, cycle: float, *, overnight=False):
     output = output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     clip = output / "training-signal.avi"
@@ -195,6 +203,7 @@ def run(output: Path, seconds: int, port: int, gecko: Path | None, cycle: float)
         done = threading.Event()
         phase = {"name": "setup"}
         rows = []
+        video_rows, stops, abandoned = [], [], []
 
         process = psutil.Process(server.pid)
 
@@ -257,15 +266,29 @@ def run(output: Path, seconds: int, port: int, gecko: Path | None, cycle: float)
                         phase["name"] = "browser"
                         browser.visit(clip)
                         counts["browser_tabs_opened_closed"] += 1
+                    if overnight and counts["monitor_cycles"] % 10 == 0 and monotonic()-started < seconds-15:
+                        phase["name"] = "idle_client"
+                        lost = wait(lambda: start_replay(api, video, scenario="normal"))
+                        wait(lambda: get_state(api, lost)["frame"])
+                        missing_at = monotonic()
+                        scratch = work / "studio/scratch"
+                        wait(lambda: not list(scratch.glob("aerovision-fpv-*")), seconds=14)
+                        abandoned.append((monotonic()-missing_at)*1000)
+                        counts["sessions_released_without_client"] += 1
                     phase["name"] = "monitor"
+                    if monotonic()-started >= seconds:
+                        break
                     open_at = monotonic()
-                    identity = wait(lambda: start_replay(api, video))
+                    scenario = "normal" if overnight and counts["monitor_cycles"] % 8 == 0 else "mixed"
+                    identity = wait(lambda: start_replay(api, video, scenario=scenario))
+                    counts[f"{scenario}_cycles"] += 1
                     resume_ms = (monotonic()-open_at)*1000
                     counts["longest_start_ms"] = max(counts["longest_start_ms"], round(resume_ms))
                     counts["monitor_cycles"] += 1
                     finish_cycle = min(monotonic()+cycle, started+seconds)
                     after, index = -1, 0
                     states = set()
+                    entry = get_state(api, identity)
                     while monotonic() < finish_cycle:
                         entry = get_state(api, identity, after, index)
                         states.add(entry["state"])
@@ -276,10 +299,18 @@ def run(output: Path, seconds: int, port: int, gecko: Path | None, cycle: float)
                             counts["slow_client_skipped"] += frame["index"] - index - 1
                             counts["previews_received"] += 1
                             index = frame["index"]
+                            if overnight:
+                                video_rows.append({"seconds": monotonic()-started, "cycle": counts["monitor_cycles"],
+                                                   "scenario": scenario, "preview_slots": entry["preview_slots"],
+                                                   "pipeline_ms": frame["pipeline_ms"], **entry["metrics"]})
                         sleep(.17)
                     counts["cycles_with_recovery"] += {"waiting", "streaming"} <= states and entry["reconnects"] > 0
+                    for metric in ("received", "invalid", "sequence_gaps", "freeze_events", "black_events"):
+                        counts[f"last_poll_{metric}"] += entry["metrics"][metric] or 0
                     counts["source_packets_sampled"] += entry["metrics"]["received"]
+                    stop_at = monotonic()
                     assert api.delete(f"/api/fpv/session/{identity}").raise_for_status().json()["stopped"]
+                    stops.append((monotonic()-stop_at)*1000)
                     counts["monitor_stops"] += 1
                     elapsed = monotonic()-started
                     if elapsed-last_report >= 60 or elapsed >= seconds:
@@ -306,6 +337,19 @@ def run(output: Path, seconds: int, port: int, gecko: Path | None, cycle: float)
                           "steady_after_seconds": min(120, duration/4),
                           "steady": {key: range_stats(key) for key in ("rss_mib", "cpu_percent_of_one_core", "vram_mib", "threads", "fds")},
                           "after_stop": before, "after_idle": after}
+                if overnight:
+                    report["monitor"] = {"pipeline_ms": percentiles([row["pipeline_ms"] for row in video_rows]),
+                                         "source_fps": {mode: percentiles([row["fps"] for row in video_rows
+                                                                           if row["fps"] and row["scenario"] == mode])
+                                                        for mode in ("normal", "mixed")},
+                                         "preview_slots_max": max(row["preview_slots"] for row in video_rows),
+                                         "explicit_stop_ms": percentiles(stops),
+                                         "absent_client_release_ms": percentiles(abandoned),
+                                         "absent_client_release_samples_ms": abandoned}
+                    with (output / "monitor.csv").open("w", newline="") as file:
+                        writer = csv.DictWriter(file, fieldnames=list(video_rows[0]), lineterminator="\n")
+                        writer.writeheader()
+                        writer.writerows(video_rows)
                 (output / "stability.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
                 if failures or counts["cycles_with_recovery"] == 0:
                     raise RuntimeError("Длительный прогон завершён с ошибками.")
@@ -329,10 +373,12 @@ def main():
     parser.add_argument("--cycle", type=float, default=45)
     parser.add_argument("--port", type=int, default=18861)
     parser.add_argument("--geckodriver", type=Path)
+    parser.add_argument("--overnight", action="store_true")
     args = parser.parse_args()
     if args.seconds < 8 or args.cycle < 6:
         parser.error("Нужны минимум 8 секунд общего теста и 6 секунд на цикл.")
-    print(json.dumps(run(args.output, args.seconds, args.port, args.geckodriver, args.cycle), ensure_ascii=False, indent=2))
+    print(json.dumps(run(args.output, args.seconds, args.port, args.geckodriver, args.cycle, overnight=args.overnight),
+                     ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":

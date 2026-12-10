@@ -1,3 +1,4 @@
+from functools import lru_cache
 from pathlib import Path
 from typing import Protocol
 
@@ -141,24 +142,31 @@ def check_fields(layout: str, fields: tuple[OCRField, ...], threshold: float) ->
     return OCRTrial(layout, fields, None, mean, "format", detail)
 
 
+@lru_cache(maxsize=8)
+def read_dictionary(dictionary: Path, revision: tuple[int, ...]):
+    config = yaml.safe_load(dictionary.read_text(encoding="utf-8"))
+    post = config["PostProcess"]
+    steps = config["PreProcess"]["transform_ops"]
+    resize = next(item["RecResizeImg"] for item in steps if "RecResizeImg" in item)
+    decode = next(item["DecodeImage"] for item in steps if "DecodeImage" in item)
+    shape = tuple(resize["image_shape"])
+    characters = post["character_dict"]
+    if (shape != (3, 48, 320) or post["name"] != "CTCLabelDecode"
+            or decode["img_mode"] != "BGR" or decode["channel_first"] is not False
+            or not isinstance(characters, list) or not characters
+            or any(not isinstance(item, str) or len(item) != 1 for item in characters)
+            or " " in characters or len(set(characters)) != len(characters)):
+        raise ValueError("Некорректная конфигурация PP-OCRv5.")
+    return shape, ("", *characters, " ")
+
+
 class PaddleRecognizer:
     def __init__(self, inference: Inference, dictionary: Path):
         self.inference = inference
         try:
-            config = yaml.safe_load(dictionary.read_text(encoding="utf-8"))
-            post = config["PostProcess"]
-            steps = config["PreProcess"]["transform_ops"]
-            resize = next(item["RecResizeImg"] for item in steps if "RecResizeImg" in item)
-            decode = next(item["DecodeImage"] for item in steps if "DecodeImage" in item)
-            self.shape = tuple(resize["image_shape"])
-            characters = post["character_dict"]
-            if (self.shape != (3, 48, 320) or post["name"] != "CTCLabelDecode"
-                    or decode["img_mode"] != "BGR" or decode["channel_first"] is not False
-                    or not isinstance(characters, list) or not characters
-                    or any(not isinstance(item, str) or len(item) != 1 for item in characters)
-                    or " " in characters or len(set(characters)) != len(characters)):
-                raise ValueError("Некорректная конфигурация PP-OCRv5.")
-            self.characters = ("", *characters, " ")
+            metadata = dictionary.stat()
+            revision = (metadata.st_dev, metadata.st_ino, metadata.st_size, metadata.st_mtime_ns, metadata.st_ctime_ns)
+            self.shape, self.characters = read_dictionary(dictionary, revision)
         except (OSError, KeyError, TypeError, ValueError, StopIteration, yaml.YAMLError) as error:
             raise AeroVisionError("Словарь PaddleOCR недоступен или повреждён. Запустите scripts/fetch_models.sh.") from error
 

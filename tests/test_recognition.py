@@ -1,3 +1,5 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
 import cv2
@@ -5,10 +7,10 @@ import numpy as np
 
 from aerovision.config import ProcessingOptions
 from aerovision.detection import HybridDetector
-from aerovision.domain import CharacterScore, Detection, OCRField, Reading
+from aerovision.domain import AeroVisionError, CharacterScore, Detection, OCRField, Reading
 from aerovision.enhance import order_corners, rectify
 from aerovision.pipeline import Pipeline
-from aerovision.recognition import adaptive_layout, check_fields, decode_ctc, ocr_tensor
+from aerovision.recognition import PaddleRecognizer, adaptive_layout, check_fields, decode_ctc, ocr_tensor
 
 
 def field(name, raw, score=.995):
@@ -17,6 +19,25 @@ def field(name, raw, score=.995):
 
 
 class Recognition(unittest.TestCase):
+    def test_dictionary_revision_invalidates_checked_cache(self):
+        body = """PreProcess:
+  transform_ops:
+  - RecResizeImg: {image_shape: [3, 48, 320]}
+  - DecodeImage: {img_mode: BGR, channel_first: false}
+PostProcess:
+  name: CTCLabelDecode
+  character_dict: [A, B]
+"""
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "dict.yml"
+            path.write_text(body)
+            original = PaddleRecognizer(None, path)
+            self.assertIs(original.characters, PaddleRecognizer(None, path).characters)
+            path.write_text(body.replace("[A, B]", "[A, C]"))
+            self.assertNotEqual(original.characters, PaddleRecognizer(None, path).characters)
+            path.write_text(body.replace("[A, B]", "[A, A]"))
+            with self.assertRaises(AeroVisionError):
+                PaddleRecognizer(None, path)
     def test_ctc_preserves_separated_repetition_and_space(self):
         alphabet = ("", "А", "7", " ")
         tokens = [0, 1, 1, 0, 1, 3, 0, 2]

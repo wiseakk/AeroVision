@@ -32,6 +32,7 @@ from .v4l2 import FORMATS, v4l2_inventory
 
 CALIBRATION = ROOT / "docs/validation/calibration-results.json"
 ARTIFACTS = {
+    "research-data": ("Сводка исследовательских измерений JSON", "docs/validation/research-center.json"),
     "training": ("Кривые обучения и CER", "docs/figures/ocr-training.png"),
     "training-metrics": ("Измерения по эпохам CSV", "docs/figures/ocr-training-epochs.csv"),
     "models": ("Кривые качества OCR", "docs/figures/ocr-training-comparison.png"),
