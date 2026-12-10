@@ -38,6 +38,8 @@ ARTIFACTS = {
     "control-metrics": ("Модели 0.3 CSV", "docs/figures/ocr-research-summary.csv"),
     "comparison-metrics": ("Модели 0.4 CSV", "docs/figures/ocr-training-summary.csv"),
     "stability-metrics": ("Стабильность 0.6.1 JSON", "docs/validation/stability-audit-061.json"),
+    "nightly-metrics": ("Часовой FPV-тест JSON", "docs/validation/nightly-stability.json"),
+    "stability-plot": ("FPV · ресурсы, FPS и задержка", "docs/figures/nightly-stability.png"),
     "models": ("Кривые качества OCR", "docs/figures/ocr-training-comparison.png"),
     "calibration": ("Графики калибровки и риска", "docs/validation/ocr-confidence.png"),
     "calibration-pdf": ("Графики калибровки PDF", "docs/validation/ocr-confidence.pdf"),

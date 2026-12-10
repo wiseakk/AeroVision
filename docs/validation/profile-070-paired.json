@@ -1,0 +1,63 @@
+{
+  "rounds_per_variant": 3,
+  "cards_per_device_and_round": 12,
+  "identical_fingerprints_for_all_variants": true,
+  "median_of_run_medians_ms": {
+    "plain": {
+      "cpu": {
+        "decode": 1.1786139994001132,
+        "detection": 54.81411799974012,
+        "file_read": 0.05135999981575878,
+        "http_outside_asgi": 41.21998749906197,
+        "http_total": 159.52233799998794,
+        "jpeg": 0.5141790015841252,
+        "ocr": 50.392676501360256,
+        "pipeline_setup": 6.768644999283424,
+        "preprocess": 1.5242994986692793,
+        "response": 0.2086295007757144,
+        "server_total": 118.20149900086108
+      },
+      "cuda": {
+        "decode": 1.1777240006267675,
+        "detection": 4.3113200008519925,
+        "file_read": 0.03982599901064532,
+        "http_outside_asgi": 41.311140000289015,
+        "http_total": 101.57866999998078,
+        "jpeg": 0.5115379990456859,
+        "ocr": 7.723280000391242,
+        "pipeline_setup": 6.712298499223834,
+        "preprocess": 1.4545529993483797,
+        "response": 0.19927900029870216,
+        "server_total": 60.14677849907457
+      }
+    },
+    "cache": {
+      "cpu": {
+        "decode": 1.1861740003951127,
+        "detection": 55.2299539986052,
+        "file_read": 0.05300599968904862,
+        "http_outside_asgi": 41.181651999977475,
+        "http_total": 148.91510149936948,
+        "jpeg": 0.5100489997857949,
+        "ocr": 50.84211750090617,
+        "pipeline_setup": 0.05654599954141304,
+        "preprocess": 1.5247599994836492,
+        "response": 0.20724849946418544,
+        "server_total": 107.77660999974614
+      },
+      "cuda": {
+        "decode": 1.167934000477544,
+        "detection": 4.2545489995973185,
+        "file_read": 0.040781000279821455,
+        "http_outside_asgi": 41.34356499889691,
+        "http_total": 82.52216699929704,
+        "jpeg": 0.4990390007151291,
+        "ocr": 7.7481449998231255,
+        "pipeline_setup": 0.04422549955052091,
+        "preprocess": 1.4189735002219095,
+        "response": 0.1978269983737846,
+        "server_total": 40.94832800092263
+      }
+    }
+  }
+}

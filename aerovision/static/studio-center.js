@@ -5,6 +5,18 @@
   const modelNames = {ppocr: "PP-OCRv5 eslav", cct: "CCT-XS", tesseract: "Tesseract 5", custom: "CNN + BiGRU"};
   let archiveData;
 
+  function stabilityLabel(row) {
+    const packets = row.counts?.source_packets_sampled ?? row.packets;
+    const recoveries = row.counts?.cycles_with_recovery ?? row.reconnect_attempts;
+    const latency = row.monitor?.pipeline_ms?.p50 ?? row.sampled_pipeline_p50_ms;
+    const parts = [row.revision, format(row.seconds, 1) + " с программного прогона"];
+    if (packets != null) parts.push(format(packets, 0) + " входных пакетов по отсчётам");
+    if (recoveries != null) parts.push(format(recoveries, 0) + " восстановлений");
+    if (latency != null) parts.push("p50 JPEG " + format(latency, 2) + " мс");
+    parts.push("физический FPV " + row.physical_fpv);
+    return parts.join(" · ");
+  }
+
   function showScores() {
     const dataset = archiveData.groups.find(group => group.id === $("research-dataset").value);
     const device = $("research-device");
@@ -48,8 +60,7 @@
       $("research-dataset").disabled = false;
       for (const [id, labels] of Object.entries({
         "research-timeline": archiveData.history.map(row => row.version + " · " + row.title),
-        "research-stability": archiveData.stability.map(row => row.revision + " · " + format(row.seconds, 1)
-          + " с программного прогона · физический FPV " + row.physical_fpv),
+        "research-stability": archiveData.stability.map(stabilityLabel),
       })) {
         $(id).replaceChildren(...labels.map(label => {
           const line = document.createElement("li"); line.textContent = label; return line;

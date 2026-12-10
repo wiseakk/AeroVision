@@ -295,7 +295,7 @@
     if ($("research-figures").childElementCount) return;
     try {
       const info = await library();
-      const figures = new Set(["training", "models", "calibration"]);
+      const figures = new Set(["training", "models", "calibration", "stability-plot"]);
       const links = [], images = [];
       for (const artifact of info.artifacts.filter(item => item.present)) {
         const link = document.createElement("a");
