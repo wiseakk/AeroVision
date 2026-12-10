@@ -1,0 +1,14 @@
+{
+  "cal-fit": {
+    "sha256": "ac0ac0b077322c5c1fbb8a892446628b4f23ab5cf40255ea0c2adb219171ccae",
+    "samples": 720
+  },
+  "cal-test": {
+    "sha256": "840a055b495ebe1607f28da2c8caea143e2a02fd6ebc5115517e9ff8cea6d5dc",
+    "samples": 720
+  },
+  "cal-unseen": {
+    "sha256": "406e7c19df427022607fad32ee5a99e167f7242a958487e4d562a158207022d3",
+    "samples": 720
+  }
+}

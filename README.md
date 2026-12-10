@@ -55,3 +55,4 @@ mkdir -p exports
 - [Сторонние компоненты и авторство](THIRD_PARTY.md)
 - [Исследование OCR 0.3 на зафиксированном синтетическом наборе](docs/OCR_RESEARCH.md)
 - [Обучение экспериментальной OCR 0.4 и сравнение с PP-OCRv5](docs/OCR_TRAINING.md)
+- [Аудит и калибровка OCR 0.5, комплект физических испытаний](docs/OCR_VALIDATION.md)

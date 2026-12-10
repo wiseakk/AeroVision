@@ -1,0 +1,126 @@
+{
+  "training_images": 10240,
+  "positive": 8192,
+  "batch_size": 128,
+  "steps_per_epoch": 80,
+  "optimizer_steps": 5120,
+  "steps_at_best_inferred": 4080,
+  "last_scheduler_epoch": 64,
+  "checkpoints": {
+    "best_sha256": "a76ce5790d282525611bd2f6fb8ddf3be48ae3748ce64d37cd2340e8fe18f424",
+    "last_sha256": "edecd02874b07cd809eba9c2ca50cd1dbb31c3e3c308ae7c4b6e52ac76fb2a44"
+  },
+  "signature": {
+    "stage": "full",
+    "architecture": "gru",
+    "protocol_sha256": "aca60c205a467a998be30ef3ebbe93c927c90b59bf3a778072ed6034e0d8b6d8",
+    "manifests": {
+      "train": "446a3213cdc9d605f930d8520ac5dbba61809159f4893dc57c8fdaa85ba1c7df",
+      "val": "c76b27d94a13e5873d9ce34217a520038bfffcf879baa773a8280ee58f3a4583"
+    },
+    "configuration": {
+      "seed": 46052,
+      "epochs": 64,
+      "batch_size": 128,
+      "learning_rate": 0.002,
+      "weight_decay": 0.0001
+    }
+  },
+  "selected": {
+    "epoch": 51,
+    "train_loss": 0.00660075694322586,
+    "validation": {
+      "loss": 0.21917973160743714,
+      "positive": 768,
+      "negative": 192,
+      "characters": 6528,
+      "raw_exact": 509,
+      "exact": 509,
+      "wrong": 172,
+      "refused": 87,
+      "negative_raw": 35,
+      "false_read": 3,
+      "raw_errors": 414,
+      "accepted_errors": 970,
+      "raw_exact_rate": 0.6627604166666666,
+      "exact_rate": 0.6627604166666666,
+      "wrong_rate": 0.22395833333333334,
+      "refused_rate": 0.11328125,
+      "false_read_rate": 0.015625,
+      "raw_cer": 0.06341911764705882,
+      "accepted_cer": 0.1485906862745098,
+      "selection": 0.30300245098039214
+    },
+    "learning_rate": 0.00035996533063946835,
+    "seconds": 0.304927408000367,
+    "allocated_mib": 189.06982421875,
+    "reserved_mib": 262.0
+  },
+  "environment": {
+    "torch": "2.15.0+cu132",
+    "cuda": "13.2",
+    "cudnn": 92600,
+    "gpu": "NVIDIA GeForce RTX 4070",
+    "device": "cuda",
+    "amp": "bf16",
+    "parameters": 152815
+  },
+  "historical_epoch_seconds_sum": 20.649078918007945,
+  "verified_image_files": 15040,
+  "digital_02_images_checked_for_overlap": 18,
+  "splits": {
+    "dev": 144,
+    "final": 336,
+    "pilot_train": 1920,
+    "pilot_val": 480,
+    "train": 10240,
+    "val": 960,
+    "test": 480,
+    "unseen": 480
+  },
+  "observed_replay": {
+    "seconds": {
+      "render_fit_png_and_manifests": 24.69258011099737,
+      "cpu_decode_resize_and_stack": 1.417371589999675,
+      "upload_train_and_val_to_vram": 0.004377753000881057,
+      "validate_best_fp32": 0.1735179649986094,
+      "one_scratch_train_epoch_bf16": 0.6921388390001084,
+      "write_one_last_checkpoint": 0.0049146919991471805,
+      "onnx_graph_export": 0.029503790003218455,
+      "onnx_check_and_parity": 0.6059760860007373,
+      "export_and_verify_onnx": 0.6479433839995181
+    },
+    "best_validation_replay": {
+      "loss": 0.21917973160743714,
+      "positive": 768,
+      "negative": 192,
+      "characters": 6528,
+      "raw_exact": 509,
+      "exact": 509,
+      "wrong": 172,
+      "refused": 87,
+      "negative_raw": 35,
+      "false_read": 3,
+      "raw_errors": 414,
+      "accepted_errors": 970,
+      "raw_exact_rate": 0.6627604166666666,
+      "exact_rate": 0.6627604166666666,
+      "wrong_rate": 0.22395833333333334,
+      "refused_rate": 0.11328125,
+      "false_read_rate": 0.015625,
+      "raw_cer": 0.06341911764705882,
+      "accepted_cer": 0.1485906862745098,
+      "selection": 0.30300245098039214
+    },
+    "export_replay": {
+      "split": "val",
+      "manifest_sha256": "c76b27d94a13e5873d9ce34217a520038bfffcf879baa773a8280ee58f3a4583",
+      "samples": 960,
+      "max_abs_logit_difference": 5.812942981719971e-05,
+      "decisions_equal": 960
+    },
+    "onnx_bytes_identical": true,
+    "gpu": "NVIDIA GeForce RTX 4070"
+  },
+  "historical_per_phase_seconds": null
+}

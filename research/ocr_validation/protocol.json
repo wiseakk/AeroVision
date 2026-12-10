@@ -1,0 +1,23 @@
+{
+  "base_commit": "e1831cd",
+  "export_sha256": "ec13430b6e045ed92012370324b8258a26d7ff36f08dcfaa943ac73ee30a60bb",
+  "training": {
+    "pilot": {"epochs": 10, "options": {"gru_first_until": 3}},
+    "extended_pilot": {"epochs": 40},
+    "full": {"architecture": "gru", "epochs": 64, "first_until": 32, "selected_epoch": 51}
+  },
+  "calibration": {
+    "fit": "cal-fit",
+    "evaluation": ["cal-test", "cal-unseen"],
+    "bins": 10,
+    "method": "monotone_logistic_on_accepted_score",
+    "regularization": 0.0001,
+    "device": "cpu",
+    "high_confidence_diagnostic": 0.9,
+    "splits": {
+      "cal-fit": {"seed": 57001, "positives": 576, "negatives": 144, "font_group": "known"},
+      "cal-test": {"seed": 57002, "positives": 576, "negatives": 144, "font_group": "known"},
+      "cal-unseen": {"seed": 57003, "positives": 576, "negatives": 144, "font_group": "unseen"}
+    }
+  }
+}

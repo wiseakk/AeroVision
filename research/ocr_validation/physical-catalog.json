@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "samples": [
+    {"id": "P01", "text": "A307BX00", "font": "DejaVu Sans", "divider": 0.73},
+    {"id": "P02", "text": "K630XA041", "font": "DejaVu Sans Mono", "divider": 0.78},
+    {"id": "P03", "text": "M873XE07", "font": "Noto Sans", "divider": 0.69},
+    {"id": "P04", "text": "B056YO092", "font": "Liberation Sans", "divider": 0.74},
+    {"id": "P05", "text": "H462OX06", "font": "Liberation Mono", "divider": 0.77},
+    {"id": "P06", "text": "C917MP053", "font": "Noto Serif", "divider": 0.71},
+    {"id": "P07", "text": "P038CE05", "font": "Liberation Mono", "divider": 0.70},
+    {"id": "P08", "text": "Y524KX028", "font": "Noto Serif", "divider": 0.76},
+    {"id": "N01", "text": null, "kind": "empty"},
+    {"id": "N02", "text": null, "kind": "grille"},
+    {"id": "N03", "text": null, "kind": "word"},
+    {"id": "N04", "text": null, "kind": "near_format"}
+  ],
+  "capture_plan": [
+    {"id": "C1", "distance_cm": 50, "lighting": "diffuse", "angle_deg": 0, "movement": "still"},
+    {"id": "C2", "distance_cm": 150, "lighting": "diffuse", "angle_deg": 0, "movement": "still"},
+    {"id": "C3", "distance_cm": 50, "lighting": "side", "angle_deg": 30, "movement": "still"},
+    {"id": "C4", "distance_cm": 50, "lighting": "dim", "angle_deg": 0, "movement": "still"},
+    {"id": "C5", "distance_cm": 50, "lighting": "diffuse", "angle_deg": 0, "movement": "pan"}
+  ]
+}

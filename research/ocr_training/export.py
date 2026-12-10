@@ -3,6 +3,7 @@
 import argparse
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import perf_counter
 
 import cv2
 import numpy as np
@@ -18,7 +19,7 @@ from .encoding import ALPHABET, HEIGHT, WIDTH, decode_logits
 from .network import CompactOCR
 
 
-def export(cards: Path, checkpoint: Path, output: Path) -> None:
+def export(cards: Path, checkpoint: Path, output: Path, *, phase_seconds: dict[str, float] | None = None) -> None:
     torch.set_num_threads(2)
     cv2.setNumThreads(1)
     settings = protocol()
@@ -38,6 +39,7 @@ def export(cards: Path, checkpoint: Path, output: Path) -> None:
 
     with TemporaryDirectory(prefix="ocr-export-", dir=output.parent) as directory:
         path = Path(directory) / "candidate.onnx"
+        started = perf_counter()
         if architecture == "gru":
             # Трассировка GRU как рекуррентного ONNX-оператора.
             example = example[:1]
@@ -50,6 +52,9 @@ def export(cards: Path, checkpoint: Path, output: Path) -> None:
                               opset_version=18, dynamo=True, external_data=False,
                               dynamic_shapes={"image": {0: torch.export.Dim("batch", min=1, max=128)}})
             mode = "dynamo"
+        if phase_seconds is not None:
+            phase_seconds["onnx_graph_export"] = perf_counter() - started
+        started = perf_counter()
         onnx.checker.check_model(str(path))
         options = ort.SessionOptions()
         options.intra_op_num_threads = 2
@@ -71,6 +76,8 @@ def export(cards: Path, checkpoint: Path, output: Path) -> None:
                 if (left.raw, left.accepted, left.reason) != (right.raw, right.accepted, right.reason):
                     raise ValueError("Решения PyTorch и ONNX расходятся на валидации.")
                 count += 1
+        if phase_seconds is not None:
+            phase_seconds["onnx_check_and_parity"] = perf_counter() - started
         path.replace(output)
 
     metadata = {"onnx_sha256": digest(output), "checkpoint_sha256": digest(checkpoint),

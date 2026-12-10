@@ -1,0 +1,11 @@
+phase,seconds,source
+render_fit_png_and_manifests,24.69258011099737,isolated_replay
+cpu_decode_resize_and_stack,1.417371589999675,isolated_replay
+upload_train_and_val_to_vram,0.004377753000881057,isolated_replay
+validate_best_fp32,0.1735179649986094,isolated_replay
+one_scratch_train_epoch_bf16,0.6921388390001084,isolated_replay
+write_one_last_checkpoint,0.0049146919991471805,isolated_replay
+onnx_graph_export,0.029503790003218455,isolated_replay
+onnx_check_and_parity,0.6059760860007373,isolated_replay
+export_and_verify_onnx,0.6479433839995181,isolated_replay
+all_64_train_and_validation_epochs,20.649078918007945,historical_0.4

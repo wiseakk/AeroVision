@@ -109,11 +109,13 @@ def jobs_for(plan: dict, fonts: tuple[str, ...], used: set[str]):
         yield index, rng, font, size, condition, kind, text
 
 
-def generate_split(folder: Path, split: str, plan: dict, fonts: tuple[str, ...], used: set[str], workers: int) -> dict:
+def generate_split(folder: Path, split: str, plan: dict, fonts: tuple[str, ...], used: set[str], workers: int,
+                   *, protocol_path: Path = PROTOCOL, font_group: str | None = None) -> dict:
     (folder / "images").mkdir(parents=True, exist_ok=True)
     identity = renderer_fingerprint(fonts)
     if LOCK.is_file():
-        expected = json.loads(LOCK.read_bytes())["renderers"]["unseen" if split == "unseen" else "known"]
+        group = font_group or ("unseen" if split == "unseen" else "known")
+        expected = json.loads(LOCK.read_bytes())["renderers"][group]
         if identity != expected:
             raise ValueError(f"{split}: изменились версии рендера или файлы шрифтов.")
 
@@ -135,7 +137,7 @@ def generate_split(folder: Path, split: str, plan: dict, fonts: tuple[str, ...],
         records = list(pool.map(render, jobs))
     rng = np.random.default_rng(plan["seed"])
     rng.shuffle(records)
-    manifest = {"schema": 1, "split": split, "seed": plan["seed"], "protocol_sha256": digest(PROTOCOL),
+    manifest = {"schema": 1, "split": split, "seed": plan["seed"], "protocol_sha256": digest(protocol_path),
                 "renderer": identity, "samples": records}
     path = folder / "manifest.json"
     write_json(path, manifest)

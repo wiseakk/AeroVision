@@ -52,4 +52,8 @@
 | ONNX 1.23.2, ONNX IR 1.2.0, ONNX Script 0.7.2 | [ONNX](https://github.com/onnx/onnx/blob/main/LICENSE) и [ONNX IR](https://github.com/onnx/ir-py) — Apache-2.0. [ONNX Script](https://github.com/microsoft/onnxscript) — MIT. |
 | CUDA 13.2 и cuDNN 9.26 | Для обучения используются закреплённые колёса NVIDIA из [train.txt](requirements/train.txt) и установленный системный драйвер. [NVIDIA CUDA EULA](https://docs.nvidia.com/cuda/eula/index.html) · [NVIDIA cuDNN SLA](https://docs.nvidia.com/deeplearning/cudnn/latest/reference/sla.html). |
 | Liberation Mono и Noto Serif | SIL Open Font License 1.1 для ранее атрибутированных семейств. Использованы в выборе новых шрифтов. SHA-256 конкретных файлов приведены в [dataset-lock.json](research/ocr_training/dataset-lock.json). |
+
+## AeroVision 0.5 Research
+
+Локальный инструмент разметки использует Pillow 13.0.0 из существующих исследовательских зависимостей для чтения JPEG/PNG и нормализации ориентации EXIF. Авторы Pillow — Jeffrey «Alex» Clark и участники проекта. Репозиторий Pillow называет лицензию MIT-CMU и сохраняет авторские уведомления PIL. [Лицензия Pillow 13.0.0](https://github.com/python-pillow/Pillow/blob/13.0.0/LICENSE)
 | Методы OCR | CTC по [Graves et al.](https://www.cs.toronto.edu/~graves/icml_2006.pdf), схема CNN + рекуррентный блок по мотивам [Shi, Bai и Yao](https://arxiv.org/abs/1507.05717), вариант последовательностных свёрток сопоставлен с подходом [Bai, Kolter и Koltun](https://arxiv.org/abs/1803.01271). Экспериментальная реализация и обученные веса AeroVision содержат локальную конфигурацию и собственный синтетический корпус. |
