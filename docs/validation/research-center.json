@@ -1087,6 +1087,149 @@
         "fds": 43,
         "phase": "idle"
       }
+    },
+    {
+      "revision": "0.7",
+      "physical_fpv": "NOT RUN",
+      "seconds": 3600.111958740001,
+      "cycle_seconds": 45.0,
+      "counts": {
+        "no_weights_monitor": 1,
+        "browser_tabs_opened_closed": 15,
+        "lab_cpu": 256,
+        "lab_concurrent": 489,
+        "lab_cuda": 256,
+        "sessions_released_without_client": 8,
+        "normal_cycles": 10,
+        "longest_start_ms": 10101,
+        "monitor_cycles": 74,
+        "slow_client_skipped": 60047,
+        "previews_received": 18964,
+        "cycles_with_recovery": 64,
+        "last_poll_received": 79520,
+        "last_poll_invalid": 509,
+        "last_poll_sequence_gaps": 1527,
+        "last_poll_freeze_events": 445,
+        "last_poll_black_events": 445,
+        "source_packets_sampled": 79520,
+        "monitor_stops": 74,
+        "mixed_cycles": 64
+      },
+      "http_checks": {
+        "home": 200,
+        "model_lab": 200,
+        "foreign_host": 400,
+        "foreign_origin": 403,
+        "artifact_allowlist": 404,
+        "upload_limit": 413,
+        "upload_limit_chunked": 413,
+        "physical_upload_limit": 413,
+        "empty_upload": 422,
+        "playlist_container": 200,
+        "playlist_result": "error",
+        "corrupt_result": "error",
+        "loopback_bind": "127.0.0.1",
+        "physical_count": 0,
+        "valid_image": 200
+      },
+      "errors": [],
+      "steady_after_seconds": 120,
+      "steady": {
+        "rss_mib": {
+          "min": 1365.44140625,
+          "max": 1433.2421875,
+          "median": 1377.11328125,
+          "first_quarter_median": 1365.84765625,
+          "last_quarter_median": 1409.0625
+        },
+        "cpu_percent_of_one_core": {
+          "min": 4.2,
+          "max": 7.8,
+          "median": 6.0,
+          "first_quarter_median": 6.0,
+          "last_quarter_median": 6.0
+        },
+        "vram_mib": {
+          "min": 270,
+          "max": 290,
+          "median": 274.0,
+          "first_quarter_median": 274,
+          "last_quarter_median": 274
+        },
+        "threads": {
+          "min": 42,
+          "max": 60,
+          "median": 57.0,
+          "first_quarter_median": 57,
+          "last_quarter_median": 57
+        },
+        "fds": {
+          "min": 44,
+          "max": 50,
+          "median": 46.0,
+          "first_quarter_median": 46,
+          "last_quarter_median": 46
+        }
+      },
+      "after_stop": {
+        "seconds": 3600.112,
+        "rss_mib": 1410.79296875,
+        "cpu_percent_of_one_core": 4.7,
+        "vram_mib": 274,
+        "threads": 41,
+        "fds": 44,
+        "phase": "idle"
+      },
+      "after_idle": {
+        "seconds": 3612.132,
+        "rss_mib": 1410.79296875,
+        "cpu_percent_of_one_core": 0.2,
+        "vram_mib": 274,
+        "threads": 41,
+        "fds": 43,
+        "phase": "idle"
+      },
+      "monitor": {
+        "pipeline_ms": {
+          "p50": 0.7565119994978886,
+          "p95": 0.925087001360225,
+          "p99": 1.079252369872847
+        },
+        "source_fps": {
+          "normal": {
+            "p50": 24.99872609030748,
+            "p95": 25.007788729733026,
+            "p99": 25.04191096811236
+          },
+          "mixed": {
+            "p50": 24.739470161784077,
+            "p95": 25.25681510024833,
+            "p99": 25.259565933038978
+          }
+        },
+        "preview_slots_max": 1,
+        "explicit_stop_ms": {
+          "p50": 1.6239659998973366,
+          "p95": 1.7901081498166604,
+          "p99": 2.3844771792028028
+        },
+        "absent_client_release_ms": {
+          "p50": 10094.621324499713,
+          "p95": 10096.856637750352,
+          "p99": 10096.935120350427
+        },
+        "absent_client_release_samples_ms": [
+          10093.640764000156,
+          10095.488723000017,
+          10094.196649999503,
+          10096.67444600018,
+          10094.059164999635,
+          10095.045998999922,
+          10096.954741000445,
+          10090.768318999835
+        ]
+      },
+      "synthetic_avi_sha256": "fc84290c9b45bdde6c31f7778400361af26fcc679abaa271670f3a8d027dfe68"
     }
   ],
   "history": [

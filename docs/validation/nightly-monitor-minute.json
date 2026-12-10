@@ -1,0 +1,602 @@
+[
+  {
+    "minute": 0,
+    "previews": 212,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7641874999535503,
+    "pipeline_ms_p95": 0.9331444998679216,
+    "pipeline_ms_p99": 0.980375600429397,
+    "fps_mixed_median": null,
+    "fps_normal_median": 24.999182272927072
+  },
+  {
+    "minute": 1,
+    "previews": 338,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7520375002059154,
+    "pipeline_ms_p95": 0.932017500144866,
+    "pipeline_ms_p99": 1.0981788296885495,
+    "fps_mixed_median": 24.73824694248579,
+    "fps_normal_median": 24.616730737382497
+  },
+  {
+    "minute": 2,
+    "previews": 344,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7503324986828375,
+    "pipeline_ms_p95": 0.8882505003384722,
+    "pipeline_ms_p99": 1.009573798837664,
+    "fps_mixed_median": 24.73916954367727,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 3,
+    "previews": 344,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7559324994872441,
+    "pipeline_ms_p95": 0.9053964988197548,
+    "pipeline_ms_p99": 0.9972860997731913,
+    "fps_mixed_median": 24.73798372247883,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 4,
+    "previews": 266,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7568629989691544,
+    "pipeline_ms_p95": 0.9411734999957844,
+    "pipeline_ms_p99": 1.0024433501712349,
+    "fps_mixed_median": 24.803107928571542,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 5,
+    "previews": 338,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7559825007774634,
+    "pipeline_ms_p95": 0.9150725002655234,
+    "pipeline_ms_p99": 0.9746418002760037,
+    "fps_mixed_median": 24.737637754946185,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 6,
+    "previews": 349,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7568920009362046,
+    "pipeline_ms_p95": 0.9471933994063872,
+    "pipeline_ms_p99": 1.0922635997121686,
+    "fps_mixed_median": 24.737301951369115,
+    "fps_normal_median": 24.999124474348445
+  },
+  {
+    "minute": 7,
+    "previews": 344,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7560825006294181,
+    "pipeline_ms_p95": 0.9243961502761522,
+    "pipeline_ms_p99": 1.362658849939178,
+    "fps_mixed_median": 24.80337141847775,
+    "fps_normal_median": 24.99745069482413
+  },
+  {
+    "minute": 8,
+    "previews": 207,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7562530008726753,
+    "pipeline_ms_p95": 0.8979190006357385,
+    "pipeline_ms_p99": 1.0059587399155134,
+    "fps_mixed_median": 24.71942684804545,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 9,
+    "previews": 344,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7632380002178252,
+    "pipeline_ms_p95": 0.9288934998039619,
+    "pipeline_ms_p99": 1.062242869866168,
+    "fps_mixed_median": 24.806303727956625,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 10,
+    "previews": 338,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7619769994562375,
+    "pipeline_ms_p95": 0.9247614995729235,
+    "pipeline_ms_p99": 1.0220619288702435,
+    "fps_mixed_median": 24.738206854222916,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 11,
+    "previews": 344,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.761471999794594,
+    "pipeline_ms_p95": 0.9269434989619185,
+    "pipeline_ms_p99": 1.0208178007451352,
+    "fps_mixed_median": 24.73614467102871,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 12,
+    "previews": 266,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7559169998785364,
+    "pipeline_ms_p95": 0.909396750103042,
+    "pipeline_ms_p99": 1.0602472006212358,
+    "fps_mixed_median": 24.80381091048585,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 13,
+    "previews": 349,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7686619992455235,
+    "pipeline_ms_p95": 0.9237910006049787,
+    "pipeline_ms_p99": 1.0733912011346547,
+    "fps_mixed_median": 24.805490502927896,
+    "fps_normal_median": 24.998808533342597
+  },
+  {
+    "minute": 14,
+    "previews": 338,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7620574997417862,
+    "pipeline_ms_p95": 0.9374495006341022,
+    "pipeline_ms_p99": 1.04937659953066,
+    "fps_mixed_median": 24.739271780677782,
+    "fps_normal_median": 24.996789162433373
+  },
+  {
+    "minute": 15,
+    "previews": 344,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7635869997102418,
+    "pipeline_ms_p95": 0.9472178496253034,
+    "pipeline_ms_p99": 1.146349599548557,
+    "fps_mixed_median": 24.736964287818644,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 16,
+    "previews": 207,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.754802998926607,
+    "pipeline_ms_p95": 0.8956173001934076,
+    "pipeline_ms_p99": 0.96181453904137,
+    "fps_mixed_median": 24.80352937387206,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 17,
+    "previews": 344,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7649219996892498,
+    "pipeline_ms_p95": 0.9429455007193606,
+    "pipeline_ms_p99": 1.2922747809534465,
+    "fps_mixed_median": 24.737166103337568,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 18,
+    "previews": 338,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7512370002586977,
+    "pipeline_ms_p95": 0.9185699998852215,
+    "pipeline_ms_p99": 1.015593498796079,
+    "fps_mixed_median": 24.738039911255832,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 19,
+    "previews": 349,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7605230002809549,
+    "pipeline_ms_p95": 0.9562449991790342,
+    "pipeline_ms_p99": 1.1641782402875824,
+    "fps_mixed_median": 24.805503361994113,
+    "fps_normal_median": 24.999122145106682
+  },
+  {
+    "minute": 20,
+    "previews": 266,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7663475007575471,
+    "pipeline_ms_p95": 0.9095847508433508,
+    "pipeline_ms_p99": 1.0404770006971376,
+    "fps_mixed_median": 24.66793062604253,
+    "fps_normal_median": 24.99839953606731
+  },
+  {
+    "minute": 21,
+    "previews": 344,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7586670008095098,
+    "pipeline_ms_p95": 0.9236965007403338,
+    "pipeline_ms_p99": 1.0205196693095786,
+    "fps_mixed_median": 24.805027492987637,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 22,
+    "previews": 338,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7538670006397297,
+    "pipeline_ms_p95": 0.9230774989191558,
+    "pipeline_ms_p99": 1.0007531000519518,
+    "fps_mixed_median": 24.740281834675216,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 23,
+    "previews": 344,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7559215000583208,
+    "pipeline_ms_p95": 0.9057353494426932,
+    "pipeline_ms_p99": 1.0066884307707369,
+    "fps_mixed_median": 24.737373682161774,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 24,
+    "previews": 207,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7602220011904137,
+    "pipeline_ms_p95": 0.9193219990265787,
+    "pipeline_ms_p99": 1.0318888594702003,
+    "fps_mixed_median": 24.803808127106034,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 25,
+    "previews": 344,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7530870007030899,
+    "pipeline_ms_p95": 0.9071639995454461,
+    "pipeline_ms_p99": 1.1220669705471658,
+    "fps_mixed_median": 24.73677324681909,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 26,
+    "previews": 349,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7662719999643741,
+    "pipeline_ms_p95": 0.9167066004010849,
+    "pipeline_ms_p99": 1.0206763992755439,
+    "fps_mixed_median": 24.806698367764433,
+    "fps_normal_median": 24.998582560833135
+  },
+  {
+    "minute": 27,
+    "previews": 338,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7536564999099937,
+    "pipeline_ms_p95": 0.9224243507560459,
+    "pipeline_ms_p99": 1.1341075297968926,
+    "fps_mixed_median": 24.738564956174756,
+    "fps_normal_median": 24.615690673621035
+  },
+  {
+    "minute": 28,
+    "previews": 267,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7577220003440743,
+    "pipeline_ms_p95": 0.9394256991072325,
+    "pipeline_ms_p99": 1.0654119402170177,
+    "fps_mixed_median": 24.739542789312186,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 29,
+    "previews": 344,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7605470000271453,
+    "pipeline_ms_p95": 0.9156655001788748,
+    "pipeline_ms_p99": 1.0534738703790933,
+    "fps_mixed_median": 24.736710015045464,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 30,
+    "previews": 344,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7563015005871421,
+    "pipeline_ms_p95": 0.9249256503608193,
+    "pipeline_ms_p99": 1.0610287698546015,
+    "fps_mixed_median": 24.80388177964418,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 31,
+    "previews": 338,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.755247000597592,
+    "pipeline_ms_p95": 0.9215386503456102,
+    "pipeline_ms_p99": 1.06727409936866,
+    "fps_mixed_median": 24.737814040282153,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 32,
+    "previews": 211,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7492610002373112,
+    "pipeline_ms_p95": 0.9939705005308497,
+    "pipeline_ms_p99": 1.5012281000963414,
+    "fps_mixed_median": 24.739454358692434,
+    "fps_normal_median": 25.004351831782248
+  },
+  {
+    "minute": 33,
+    "previews": 344,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7659370003239019,
+    "pipeline_ms_p95": 0.9034790000441716,
+    "pipeline_ms_p99": 1.0152078691862698,
+    "fps_mixed_median": 24.76979738470572,
+    "fps_normal_median": 24.996978758729266
+  },
+  {
+    "minute": 34,
+    "previews": 344,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.756391999857442,
+    "pipeline_ms_p95": 0.9490449990153136,
+    "pipeline_ms_p99": 1.1349796005197275,
+    "fps_mixed_median": 24.736929925245356,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 35,
+    "previews": 338,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7528469996032072,
+    "pipeline_ms_p95": 0.9246085001905157,
+    "pipeline_ms_p99": 1.1498999292780352,
+    "fps_mixed_median": 24.737689364777275,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 36,
+    "previews": 267,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7486909998988267,
+    "pipeline_ms_p95": 0.9210933005306288,
+    "pipeline_ms_p99": 1.5130094996857162,
+    "fps_mixed_median": 24.805492632486907,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 37,
+    "previews": 344,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7574069995825994,
+    "pipeline_ms_p95": 0.914735498736263,
+    "pipeline_ms_p99": 1.0546115995020955,
+    "fps_mixed_median": 24.73717917651948,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 38,
+    "previews": 343,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7527919988206122,
+    "pipeline_ms_p95": 0.9188589991026674,
+    "pipeline_ms_p99": 1.1907629794222874,
+    "fps_mixed_median": 24.804582493763885,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 39,
+    "previews": 343,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7585419989482034,
+    "pipeline_ms_p95": 0.9218239998517673,
+    "pipeline_ms_p99": 1.0340942000766515,
+    "fps_mixed_median": 24.721392611265095,
+    "fps_normal_median": 24.998632745697194
+  },
+  {
+    "minute": 40,
+    "previews": 225,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7745920011075214,
+    "pipeline_ms_p95": 0.9528272003080928,
+    "pipeline_ms_p99": 1.11916495974583,
+    "fps_mixed_median": 24.739167267171087,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 41,
+    "previews": 326,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7514319995607366,
+    "pipeline_ms_p95": 0.9277550002479984,
+    "pipeline_ms_p99": 1.439582499642711,
+    "fps_mixed_median": 24.73784926307901,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 42,
+    "previews": 344,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7548824996774783,
+    "pipeline_ms_p95": 0.9526576505777481,
+    "pipeline_ms_p99": 1.1167401006969158,
+    "fps_mixed_median": 24.73734932381182,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 43,
+    "previews": 344,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7508070002586464,
+    "pipeline_ms_p95": 0.9192154996526368,
+    "pipeline_ms_p99": 0.9784360698176897,
+    "fps_mixed_median": 24.802848177104934,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 44,
+    "previews": 271,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7522520008933498,
+    "pipeline_ms_p95": 0.9342450002804981,
+    "pipeline_ms_p99": 1.0275779999574297,
+    "fps_mixed_median": 24.736901571269918,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 45,
+    "previews": 338,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7598575002703001,
+    "pipeline_ms_p95": 0.9098170001379912,
+    "pipeline_ms_p99": 0.9808302300007197,
+    "fps_mixed_median": 24.737902024680395,
+    "fps_normal_median": 24.999821417288615
+  },
+  {
+    "minute": 46,
+    "previews": 344,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7606770004713326,
+    "pipeline_ms_p95": 0.9272045002944651,
+    "pipeline_ms_p99": 1.0295336996750848,
+    "fps_mixed_median": 24.736642380480383,
+    "fps_normal_median": 24.997222779257562
+  },
+  {
+    "minute": 47,
+    "previews": 344,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7526674999098759,
+    "pipeline_ms_p95": 0.9265434996450492,
+    "pipeline_ms_p99": 1.121973039880685,
+    "fps_mixed_median": 24.80518665865211,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 48,
+    "previews": 264,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7512419997510733,
+    "pipeline_ms_p95": 0.913338848931744,
+    "pipeline_ms_p99": 1.031395268837514,
+    "fps_mixed_median": 24.737094923408222,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 49,
+    "previews": 281,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7590929999423679,
+    "pipeline_ms_p95": 0.9256849989469629,
+    "pipeline_ms_p99": 1.0239280007226625,
+    "fps_mixed_median": 24.736493765791263,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 50,
+    "previews": 344,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7548070007032948,
+    "pipeline_ms_p95": 0.9574381486345372,
+    "pipeline_ms_p99": 1.0440772995752923,
+    "fps_mixed_median": 24.803441899037573,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 51,
+    "previews": 344,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7526969993705279,
+    "pipeline_ms_p95": 0.9575413495440441,
+    "pipeline_ms_p99": 1.4078270903337367,
+    "fps_mixed_median": 24.73504653211804,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 52,
+    "previews": 321,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7580620003864169,
+    "pipeline_ms_p95": 0.9562850009388058,
+    "pipeline_ms_p99": 1.5298951984732434,
+    "fps_mixed_median": 24.806467046885015,
+    "fps_normal_median": 24.99871950899857
+  },
+  {
+    "minute": 53,
+    "previews": 288,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7476569999198546,
+    "pipeline_ms_p95": 0.9493641494373147,
+    "pipeline_ms_p99": 1.2014251006803531,
+    "fps_mixed_median": 24.739062694556708,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 54,
+    "previews": 344,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7418020004479331,
+    "pipeline_ms_p95": 0.9059614994839648,
+    "pipeline_ms_p99": 1.0720085005232247,
+    "fps_mixed_median": 24.79993741894643,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 55,
+    "previews": 344,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7433669998135883,
+    "pipeline_ms_p95": 0.9074031499949341,
+    "pipeline_ms_p99": 1.0066500994798844,
+    "fps_mixed_median": 24.741598794329754,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 56,
+    "previews": 309,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7445920000463957,
+    "pipeline_ms_p95": 0.9120940005232112,
+    "pipeline_ms_p99": 1.0146521207934713,
+    "fps_mixed_median": 24.805095694986793,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 57,
+    "previews": 242,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7433359996866784,
+    "pipeline_ms_p95": 0.8848544496686371,
+    "pipeline_ms_p99": 1.0048436893703183,
+    "fps_mixed_median": 24.740735435659364,
+    "fps_normal_median": null
+  },
+  {
+    "minute": 58,
+    "previews": 343,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7497209990106057,
+    "pipeline_ms_p95": 0.9144999999989523,
+    "pipeline_ms_p99": 1.21102057993994,
+    "fps_mixed_median": 24.739497061979215,
+    "fps_normal_median": 24.999723782339444
+  },
+  {
+    "minute": 59,
+    "previews": 344,
+    "max_preview_slots": 1,
+    "pipeline_ms_p50": 0.7503664992327685,
+    "pipeline_ms_p95": 0.9534565000649309,
+    "pipeline_ms_p99": 1.0284018000857031,
+    "fps_mixed_median": 24.73878901694291,
+    "fps_normal_median": 24.996447897356887
+  }
+]

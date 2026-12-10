@@ -30,3 +30,5 @@ cd AeroVision
 ```
 
 Open `http://127.0.0.1:8765`. The app binds to loopback by default. Use synthetic data or agreed printed teaching props for evaluation. [Printed cards](docs/validation/physical-cards.pdf) · [Operator guide](docs/FPV_FIRST_RUN.md) · [Stability audit](docs/STABILITY_AUDIT.md) · [Third-party licenses](THIRD_PARTY.md)
+
+[One-hour software stability report](docs/NIGHTLY_REPORT.md) · [Repository site](https://wiseakk.github.io/AeroVision/en/)
