@@ -10,6 +10,9 @@ from threading import Event
 from time import monotonic
 import unittest
 from unittest.mock import patch
+from hashlib import sha256
+import json
+from zipfile import ZipFile
 
 import cv2
 import numpy as np
@@ -243,6 +246,26 @@ class TestFPVRoutes(unittest.TestCase):
 
 
 class TestArchive(unittest.TestCase):
+    def test_rejects_untrusted_paths_and_changed_archive_members(self):
+        blob = b"fixture"
+        data = {"sha256": sha256(blob).hexdigest(), "bytes": len(blob)}
+        with tempfile.TemporaryDirectory() as directory, patch("scripts.archive_research.REQUIRED", {"some/file"}):
+            root = Path(directory)
+            path = root / "archive.zip"
+            for other, expected in (("../outside", "Недопустимый путь"), (None, "Контрольная сумма")):
+                files = {"some/file": data}
+                if other is not None:
+                    files[other] = data
+                with ZipFile(path, "w") as archive:
+                    archive.writestr("archive-manifest.json", json.dumps({"schema": 1, "files": files}))
+                    archive.writestr("some/file", blob if other else b"altered")
+                    if other:
+                        archive.writestr(other, blob)
+                with self.assertRaisesRegex(ValueError, expected):
+                    restore(path, root / "restore")
+                self.assertFalse((root / "outside").exists())
+                self.assertFalse((root / "restore/some/file").exists())
+
     def test_roundtrip_rejects_modifying_existing_file(self):
         with tempfile.TemporaryDirectory() as directory, patch("scripts.archive_research.REQUIRED", {"some/file"}):
             root = Path(directory)
