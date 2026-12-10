@@ -42,33 +42,55 @@ class LabRequest(Options):
     processing: ProcessingOptions = Field(default_factory=ProcessingOptions)
 
 
-def preview_image(image: Frame) -> str:
+def preview_image(image: Frame, *, lossless: bool = False) -> str:
     height, width = image.shape[:2]
     scale = min(1.0, 900 / max(height, width))
     if scale < 1:
         image = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
-    success, data = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 83])
+    if lossless:
+        mimetype = "image/png"
+        success, data = cv2.imencode(".png", image)
+    else:
+        mimetype = "image/jpeg"
+        success, data = cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 83])
     if not success:
         raise AeroVisionError("Не удалось закодировать превью.")
-    return "data:image/jpeg;base64," + base64.b64encode(data).decode("ascii")
+    return "data:" + mimetype + ";base64," + base64.b64encode(data).decode("ascii")
 
 
 def result_payload(pipeline: Pipeline, result: Result, *, fusion: Fusion | None = None,
                    index: int = 0) -> dict:
     rows = []
-    fused = fusion.update(index, result.observations) if fusion else []
+    fused = {}
+    if fusion:
+        confirmed = {position: item for position, item in enumerate(result.observations) if item.detection.confirmed}
+        fused = dict(zip(confirmed, fusion.update(index, list(confirmed.values())), strict=True))
     for position, observation in enumerate(result.observations):
         detection, reading = observation.detection, observation.reading
-        row = asdict(reading)
+        row = {"raw": reading.raw, "text": reading.text, "confidence": reading.confidence,
+               "quality": reading.quality, "reason": reading.reason, "detail": reading.detail,
+               "box": detection.box, "detector": detection.source, "detection_score": detection.score,
+               "confirmed_detection": detection.confirmed}
         if reading.text:
             row["display_text"] = reading.text.translate(TO_CYRILLIC)
-        row.update(box=detection.box, detector=detection.source, detection_score=detection.score)
-        if fused:
+        if position in fused:
             track, consensus = fused[position]
             row["track"] = track
             row["fusion"] = asdict(consensus) | {
                 "display_text": (consensus.text or consensus.tentative).translate(TO_CYRILLIC),
             }
+        analysis = observation.analysis
+        if analysis is not None:
+            row["diagnostics"] = {
+                "crop_original": preview_image(analysis.original, lossless=True),
+                "crop_processed": preview_image(analysis.processed, lossless=True),
+                "perspective": analysis.perspective,
+                "original": asdict(analysis.original_reading),
+                "processed": asdict(analysis.processed_reading),
+            }
+            if analysis.rectified is not None and analysis.rectified_reading is not None:
+                row["diagnostics"].update(crop_rectified=preview_image(analysis.rectified, lossless=True),
+                                          rectified=asdict(analysis.rectified_reading))
         rows.append(row)
     height, width = result.original.shape[:2]
     output = {"type": "frame", "index": index, "width": width, "height": height,
@@ -225,7 +247,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.post("/api/process/{kind}")
     async def process_upload(kind: Literal["image", "video"], request: Request,
                              options: Annotated[str | None, Field(max_length=4000)] = None,
-                             suffix: str = ""):
+                             suffix: str = "", diagnostics: bool = False):
         try:
             processing = ProcessingOptions.model_validate_json(options) if options else settings.processing
         except ValidationError as error:
@@ -256,7 +278,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             def analyze():
                 image = decode_image(path)
                 pipeline = Pipeline(settings.model_dir, processing)
-                return result_payload(pipeline, pipeline.process(image, preview=True))
+                result = pipeline.process(image, preview=True, diagnostics=diagnostics)
+                return result_payload(pipeline, result) | {"diagnostic_mode": diagnostics}
 
             return await anyio.to_thread.run_sync(analyze)
         except ClientDisconnect:
@@ -274,11 +297,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return StreamingResponse(stream_response(iterator), media_type="application/x-ndjson")
 
     @app.post("/api/sample")
-    def sample_frame(processing: ProcessingOptions):
+    def sample_frame(processing: ProcessingOptions, diagnostics: bool = False):
         sample = next(sequence(SimulationOptions()))
         pipeline = Pipeline(settings.model_dir, processing)
-        result = result_payload(pipeline, pipeline.process(sample.frame, preview=True))
-        return result | {"truth": sample.text.translate(TO_CYRILLIC)}
+        result = result_payload(pipeline, pipeline.process(sample.frame, preview=True, diagnostics=diagnostics))
+        return result | {"truth": sample.text.translate(TO_CYRILLIC), "diagnostic_mode": diagnostics}
 
     @app.post("/api/lab/preview")
     def lab_preview(options: LabRequest):

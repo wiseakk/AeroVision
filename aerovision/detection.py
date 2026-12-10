@@ -85,12 +85,12 @@ class GeometryDetector:
                 continue
             score = float(min(0.94, 0.40 + 0.23 * fill + min(high-low, 150) / 550))
             if score >= threshold:
-                detections.append(Detection((left, top, left+w, top+h), score, "Геометрия", corners))
+                detections.append(Detection((left, top, left+w, top+h), score, "Геометрия", corners, confirmed=False))
         return sorted(detections, key=lambda detection: detection.score, reverse=True)[:8]
 
 
 class HybridDetector:
-    def __init__(self, neural: YoloXDetector, geometry: GeometryDetector):
+    def __init__(self, neural: Detector, geometry: Detector):
         self.neural = neural
         self.geometry = geometry
 
@@ -103,10 +103,10 @@ class HybridDetector:
             matches = [(intersection_over_union(detection.box, candidate.box), index)
                        for index, candidate in enumerate(geometry) if index not in used]
             overlap, index = max(matches, default=(0.0, -1))
-            if overlap >= 0.45:
+            if overlap >= 0.55:
                 candidate = geometry[index]
                 used.add(index)
-                detections.append(Detection(candidate.box, detection.score, "YOLOX + геометрия", candidate.corners))
+                detections.append(Detection(detection.box, detection.score, "YOLOX + геометрия", candidate.corners))
             else:
                 detections.append(detection)
         detections.extend(candidate for index, candidate in enumerate(geometry) if index not in used)

@@ -6,18 +6,21 @@ from .domain import Frame
 
 
 def order_corners(points: Frame) -> Frame:
-    order = np.argsort(points[:, 1])
-    top = points[order[:2]]
-    bottom = points[order[2:]]
-    return np.float32([top[np.argmin(top[:, 0])], top[np.argmax(top[:, 0])],
-                       bottom[np.argmax(bottom[:, 0])], bottom[np.argmin(bottom[:, 0])]])
+    offsets = points - points.mean(axis=0)
+    ordered = np.float32(points[np.argsort(np.arctan2(offsets[:, 1], offsets[:, 0]))])
+    lengths = np.linalg.norm(np.roll(ordered, -1, axis=0) - ordered, axis=1)
+    if lengths[0] + lengths[2] < lengths[1] + lengths[3]:
+        ordered = np.roll(ordered, -1, axis=0)
+    if ordered[:2, 1].sum() > ordered[2:, 1].sum():
+        ordered = np.roll(ordered, -2, axis=0)
+    return ordered if ordered[0, 0] <= ordered[1, 0] else ordered[[1, 0, 3, 2]]
 
 
 def rectify(frame: Frame, corners: Frame) -> Frame | None:
     tl, tr, br, bl = order_corners(corners)
     width = round(max(np.linalg.norm(tr-tl), np.linalg.norm(br-bl)))
     height = round(max(np.linalg.norm(br-tr), np.linalg.norm(bl-tl)))
-    if height < 7 or not 1.8 <= width / height <= 8:
+    if height < 7 or not 1.8 <= width / height <= 8 or not cv2.isContourConvex(np.float32([tl, tr, br, bl])):
         return None
     target = np.float32([[0, 0], [width-1, 0], [width-1, height-1], [0, height-1]])
     transform = cv2.getPerspectiveTransform(np.float32([tl, tr, br, bl]), target)

@@ -68,6 +68,24 @@ class StudioIntegration(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.client.post("/api/process/image", content=b"x" * (1024**2 + 1))).status_code, 413)
         self.assertEqual((await self.client.post("/api/process/image?options=invalid", content=b"1")).status_code, 422)
 
+    async def test_image_diagnostics_return_exact_crops_and_token_scores(self):
+        sample = next(sequence(SimulationOptions(level=0)))
+        _, image = cv2.imencode(".png", sample.frame)
+        normal = await self.client.post("/api/process/image?suffix=.png", content=image.tobytes())
+        response = await self.client.post("/api/process/image?suffix=.png&diagnostics=true", content=image.tobytes())
+        self.assertTrue(response.json()["diagnostic_mode"])
+        observation = response.json()["observations"][0]
+        self.assertNotIn("diagnostics", normal.json()["observations"][0])
+        self.assertTrue(observation["confirmed_detection"])
+        self.assertEqual(observation["text"], sample.text)
+        diagnostic = observation["diagnostics"]
+        for key in ("crop_original", "crop_processed"):
+            self.assertTrue(diagnostic[key].startswith("data:image/png;base64,"))
+        fields = diagnostic["original"]["trials"][0]["fields"]
+        self.assertEqual([field["name"] for field in fields], ["main", "region"])
+        self.assertTrue(all(field["characters"] for field in fields))
+        self.assertEqual("".join(glyph["symbol"] for glyph in fields[0]["characters"]), fields[0]["raw"])
+
     async def test_03_video_decodes_and_fuses_real_frames(self):
         fixture = self.root / "video-fixture.zip"
         write_fixture(fixture, SimulationOptions(level=0, frames=4), video=True)

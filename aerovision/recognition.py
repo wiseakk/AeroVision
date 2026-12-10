@@ -5,7 +5,9 @@ import cv2
 import numpy as np
 import yaml
 
-from .domain import AeroVisionError, Frame, PLATE_PATTERN, Reading, TO_LATIN
+from .domain import (
+    AeroVisionError, Box, CharacterScore, Frame, LETTERS, OCRField, OCRTrial, PLATE_PATTERN, Reading, TO_LATIN,
+)
 from .runtime import Inference
 
 
@@ -13,7 +15,7 @@ class Recognizer(Protocol):
     def read(self, crop: Frame, quality: float, threshold: float) -> Reading: ...
 
 
-def plate_fields(image: Frame) -> tuple[Frame, Frame]:
+def plate_fields(image: Frame) -> tuple[Box, Box]:
     height, width = image.shape[:2]
     separator = round(width * 0.75)
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
@@ -26,10 +28,117 @@ def plate_fields(image: Frame) -> tuple[Frame, Frame]:
             if coverage[candidate] >= 0.62:
                 separator = candidate
     gap = max(1, round(width * 0.014))
-    main = image[round(height * 0.08):round(height * 0.94), round(width * 0.026):separator-gap]
-    region = image[round(height * 0.06):max(2, round(height * 0.63)),
-                   separator+gap:round(width * 0.985)]
-    return main, region
+    return (
+        (round(width * 0.026), round(height * 0.08), separator-gap, round(height * 0.94)),
+        (separator+gap, round(height * 0.06), round(width * 0.985), max(2, round(height * 0.63))),
+    )
+
+
+def fixed_layout(width: int, height: int) -> tuple[Box, Box]:
+    split = round(width * .75)
+    gap = max(1, round(width * .012))
+    return (
+        (round(width * .02), round(height * .04), split-gap, round(height * .96)),
+        (split+gap, max(0, round(height * .02)), round(width * .99), round(height * .67)),
+    )
+
+
+def adaptive_layout(image: Frame) -> tuple[Box, Box] | None:
+    height, width = image.shape[:2]
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    _, ink = cv2.threshold(gray, 0, 1, cv2.THRESH_BINARY_INV | cv2.THRESH_OTSU)
+    top, bottom = round(height * .10), round(height * .90)
+    left, right = round(width * .64), round(width * .86)
+    coverage = ink[top:bottom, left:right].mean(axis=0)
+    if not coverage.size or coverage.max() < .58:
+        return None
+    peak = int(coverage.argmax())
+    start, stop = peak, peak + 1
+    while start > 0 and coverage[start-1] >= .58:
+        start -= 1
+    while stop < len(coverage) and coverage[stop] >= .58:
+        stop += 1
+    if start == 0 or stop == len(coverage) or stop-start > max(2, round(width * .045)):
+        return None
+
+    gap = max(1, round(width * .008))
+    region_left, region_right = left + stop + gap, round(width * .975)
+    if region_right - region_left < 6:
+        return None
+    area = ink[top:bottom, region_left:region_right]
+    _, _, stats, _ = cv2.connectedComponentsWithStats(area)
+    glyphs = [(int(x), int(y)+top, int(x+w), int(y+h)+top) for x, y, w, h, count in stats[1:]
+              if .22*height <= h <= .69*height and 1 <= w <= .46*area.shape[1]
+              and y+h/2+top <= height*.61 and count >= 3]
+    region_top, region_bottom = round(height * .025), round(height * .67)
+    if len(glyphs) in (2, 3):
+        starts, tops, ends, bottoms = zip(*glyphs, strict=True)
+        if max(tops)-min(tops) <= .16*height and max(bottoms)-min(bottoms) <= .16*height:
+            margin = max(1, round(height * .08))
+            region_right = min(region_right, region_left + max(ends) + margin)
+            region_left += max(0, min(starts)-margin)
+            region_top = max(0, min(tops)-margin)
+            region_bottom = min(height, max(bottoms)+margin)
+
+    return (
+        (round(width * .02), round(height * .04), left+start-gap, round(height * .96)),
+        (region_left, region_top, region_right, region_bottom),
+    )
+
+
+def ocr_tensor(images: list[Frame], shape: tuple[int, int, int]) -> np.ndarray:
+    channels, height, nominal_width = shape
+    widths = [min(3200, max(nominal_width, int(height * (image.shape[1] / image.shape[0]))))
+              for image in images]
+    batch = np.zeros((len(images), channels, height, max(widths)), np.float32)
+    for index, (image, width_limit) in enumerate(zip(images, widths, strict=True)):
+        crop_height, crop_width = image.shape[:2]
+        width = min(width_limit, int(np.ceil(height * crop_width / crop_height)))
+        resized = cv2.resize(image, (width, height), interpolation=cv2.INTER_LINEAR).astype(np.float32)
+        normalized = (resized.transpose(2, 0, 1) / 255 - .5) / .5
+        batch[index, :, :, :width] = normalized
+    return batch
+
+
+def decode_ctc(scores: np.ndarray, alphabet: tuple[str, ...]) -> tuple[CharacterScore, ...]:
+    tokens = scores.argmax(axis=1)
+    previous = -1
+    output = []
+    for index, token in enumerate(tokens):
+        if token and token != previous:
+            output.append(CharacterScore(alphabet[token], float(scores[index, token])))
+        previous = token
+    return tuple(output)
+
+
+def normalized(text: str) -> str:
+    return "".join(text.upper().translate(TO_LATIN).split())
+
+
+def check_fields(layout: str, fields: tuple[OCRField, ...], threshold: float) -> OCRTrial:
+    main, region = (normalized(item.raw) for item in fields)
+    scores = [item.score for field in fields for item in field.characters]
+    mean = sum(scores) / len(scores) if scores else 0.0
+    if not main and not region:
+        return OCRTrial(layout, fields, None, mean, "no_text", "Модель не вернула символы в обоих полях.")
+    if len(main) != 6:
+        detail = f"В основной части {len(main)} из 6 символов."
+    elif len(region) not in (2, 3):
+        detail = f"В коде региона {len(region)} символов. Требуются 2 или 3 цифры."
+    elif not PLATE_PATTERN.fullmatch(main + region):
+        expected = [LETTERS, *["0123456789"] * 3, LETTERS, LETTERS, *["0123456789"] * len(region)]
+        positions = [f"{index} («{character}»)" for index, (character, allowed) in
+                     enumerate(zip(main + region, expected, strict=True), 1) if character not in allowed]
+        detail = "Символы не соответствуют формату в позициях " + ", ".join(positions) + "."
+    else:
+        minimum = min(scores, default=0.0)
+        floor = max(.25, threshold-.25)
+        if mean < threshold or minimum < floor:
+            detail = (f"Оценка CTC: средняя {mean:.1%} при пороге {threshold:.1%}, "
+                      f"минимальная {minimum:.1%} при пороге {floor:.1%}.")
+            return OCRTrial(layout, fields, None, mean, "low_confidence", detail)
+        return OCRTrial(layout, fields, main + region, mean)
+    return OCRTrial(layout, fields, None, mean, "format", detail)
 
 
 class PaddleRecognizer:
@@ -37,44 +146,55 @@ class PaddleRecognizer:
         self.inference = inference
         try:
             config = yaml.safe_load(dictionary.read_text(encoding="utf-8"))
-            self.characters = ["", *config["PostProcess"]["character_dict"], " "]
-        except (OSError, KeyError, TypeError, yaml.YAMLError) as error:
+            post = config["PostProcess"]
+            steps = config["PreProcess"]["transform_ops"]
+            resize = next(item["RecResizeImg"] for item in steps if "RecResizeImg" in item)
+            decode = next(item["DecodeImage"] for item in steps if "DecodeImage" in item)
+            self.shape = tuple(resize["image_shape"])
+            characters = post["character_dict"]
+            if (self.shape != (3, 48, 320) or post["name"] != "CTCLabelDecode"
+                    or decode["img_mode"] != "BGR" or decode["channel_first"] is not False
+                    or not isinstance(characters, list) or not characters
+                    or any(not isinstance(item, str) or len(item) != 1 for item in characters)
+                    or " " in characters or len(set(characters)) != len(characters)):
+                raise ValueError("Некорректная конфигурация PP-OCRv5.")
+            self.characters = ("", *characters, " ")
+        except (OSError, KeyError, TypeError, ValueError, StopIteration, yaml.YAMLError) as error:
             raise AeroVisionError("Словарь PaddleOCR недоступен или повреждён. Запустите scripts/fetch_models.sh.") from error
 
-    def _infer(self, fields: tuple[Frame, Frame]) -> list[tuple[str, list[float]]]:
-        batch = np.zeros((2, 3, 48, 320), np.float32)
-        for index, field in enumerate(fields):
-            if field.size == 0:
-                return [("", []), ("", [])]
-            padded = cv2.copyMakeBorder(field, 1, 1, 2, 2, cv2.BORDER_REPLICATE)
-            height, width = padded.shape[:2]
-            length = min(batch.shape[-1], int(np.ceil(48 * width / height)))
-            resized = cv2.resize(padded, (length, 48), interpolation=cv2.INTER_LINEAR)
-            batch[index, :, :, :length] = resized.transpose(2, 0, 1) / 127.5 - 1
-        output = self.inference.run(batch)
-        if output.ndim != 3 or output.shape[0] != 2 or output.shape[-1] != len(self.characters):
-            raise AeroVisionError(f"Модель OCR и словарь несовместимы: {output.shape}.")
-        fields_read = []
-        for field in output:
-            tokens = np.argmax(field, axis=1)
-            characters, probabilities = [], []
-            previous = -1
-            for index, token in enumerate(tokens):
-                if token and token != previous:
-                    characters.append(self.characters[token])
-                    probabilities.append(float(field[index, token]))
-                previous = token
-            fields_read.append(("".join(characters), probabilities))
-        return fields_read
+    def _infer(self, images: list[Frame]) -> list[tuple[CharacterScore, ...]]:
+        output = self.inference.run(ocr_tensor(images, self.shape))
+        if (output.ndim != 3 or output.shape[0] != len(images) or output.shape[-1] != len(self.characters)
+                or not np.isfinite(output).all() or output.min() < 0 or output.max() > 1.001
+                or not np.allclose(output.sum(axis=-1), 1, atol=.005)):
+            raise AeroVisionError(f"Модель OCR и словарь несовместимы: получен выход {output.shape}.")
+        return [decode_ctc(field, self.characters) for field in output]
+
+    def _read_layout(self, crop: Frame, name: str, boxes: tuple[Box, Box], threshold: float) -> OCRTrial:
+        if any(right-left < 4 or bottom-top < 5 for left, top, right, bottom in boxes):
+            return OCRTrial(name, (), None, 0.0, "geometry", "Одно из полей слишком мало для OCR.")
+        images = [crop[top:bottom, left:right] for left, top, right, bottom in boxes]
+        glyphs = self._infer(images)
+        fields = tuple(OCRField(key, box, "".join(item.symbol for item in tokens), tokens)
+                       for key, box, tokens in zip(("main", "region"), boxes, glyphs, strict=True))
+        return check_fields(name, fields, threshold)
 
     def read(self, crop: Frame, quality: float, threshold: float) -> Reading:
-        (main, main_p), (region, region_p) = self._infer(plate_fields(crop))
-        raw = "".join((main + region).upper().translate(TO_LATIN).split())
-        values = main_p + region_p
-        confidence = float(np.mean(values)) if values else 0.0
-        text = raw if (
-            len("".join(main.split())) == 6 and len("".join(region.split())) in (2, 3)
-            and PLATE_PATTERN.fullmatch(raw) and confidence >= threshold
-            and min(values, default=0) >= max(0.25, threshold - 0.25)
-        ) else None
-        return Reading(raw, text, confidence, quality)
+        height, width = crop.shape[:2]
+        if width < 22 or height < 7 or not 1.6 <= width / height <= 12:
+            return Reading("", None, 0.0, quality, "geometry", f"Область {width}×{height} не подходит для однострочного знака.")
+        boxes = plate_fields(crop)
+        primary = self._read_layout(crop, "projection", boxes, threshold)
+        trials = [primary]
+        alternate = adaptive_layout(crop)
+        if alternate is None and not primary.text:
+            alternate = fixed_layout(width, height)
+        if alternate is not None and alternate != boxes:
+            trials.append(self._read_layout(crop, "alternative", alternate, threshold))
+        selected = next((trial for trial in trials if trial.text), primary)
+        raw = " ".join(field.raw for field in selected.fields).strip()
+        accepted = {trial.text for trial in trials if trial.text}
+        if len(accepted) > 1:
+            return Reading(raw, None, selected.score, quality, "conflict",
+                           "Разделения области дали разные допустимые строки.", tuple(trials))
+        return Reading(raw, selected.text, selected.score, quality, selected.reason, selected.detail, tuple(trials))

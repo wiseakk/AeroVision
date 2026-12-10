@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 import re
+from typing import Literal
 
 import numpy as np
 
@@ -12,6 +13,7 @@ PLATE_PATTERN = re.compile(rf"[{LETTERS}][0-9]{{3}}[{LETTERS}]{{2}}[0-9]{{2,3}}"
 
 Frame = np.ndarray
 Box = tuple[int, int, int, int]
+Rejection = Literal["geometry", "no_text", "format", "low_confidence", "conflict", "unconfirmed_detection"]
 
 
 class AeroVisionError(Exception):
@@ -36,6 +38,31 @@ class Detection:
     score: float
     source: str
     corners: Frame | None = None
+    confirmed: bool = True
+
+
+@dataclass(frozen=True)
+class CharacterScore:
+    symbol: str
+    score: float
+
+
+@dataclass(frozen=True)
+class OCRField:
+    name: str
+    box: Box
+    raw: str
+    characters: tuple[CharacterScore, ...]
+
+
+@dataclass(frozen=True)
+class OCRTrial:
+    layout: str
+    fields: tuple[OCRField, ...]
+    text: str | None
+    score: float
+    reason: Rejection | None = None
+    detail: str = ""
 
 
 @dataclass(frozen=True)
@@ -44,9 +71,24 @@ class Reading:
     text: str | None
     confidence: float
     quality: float
+    reason: Rejection | None = None
+    detail: str = ""
+    trials: tuple[OCRTrial, ...] = ()
+
+
+@dataclass(frozen=True)
+class CropAnalysis:
+    original: Frame
+    processed: Frame
+    perspective: str
+    original_reading: Reading
+    processed_reading: Reading
+    rectified: Frame | None = None
+    rectified_reading: Reading | None = None
 
 
 @dataclass(frozen=True)
 class Observation:
     detection: Detection
     reading: Reading
+    analysis: CropAnalysis | None = None

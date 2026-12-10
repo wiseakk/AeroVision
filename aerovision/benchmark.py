@@ -55,6 +55,7 @@ class Scores:
     def record(self, sample: Sample, observations: list[Observation], latency: float) -> Reading | None:
         self.latency.append(latency)
         self.blackouts += sample.state == "blackout"
+        observations = [item for item in observations if item.detection.confirmed]
         matched = None
         if sample.box is not None:
             overlaps = [intersection_over_union(sample.box, candidate.detection.box) for candidate in observations]

@@ -131,3 +131,16 @@ progress { width: 100%; height: 12px; }
   .benchmark-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stat strong { font-size: 18px; }
 }
+
+#diagnostic-field { min-height: 35px; }
+.reason { white-space: normal; min-width: 175px; }
+.diagnostic-area { border-top: 1px solid var(--border); padding: 10px 15px; }
+.diagnostic-area summary { cursor: pointer; color: var(--text); }
+.diagnostic-area .views { margin-block: 9px; }
+.diagnostic-area figure { margin: 0; min-width: 0; }
+.diagnostic-area figure img { display: block; width: 100%; max-height: 160px; object-fit: contain; background: var(--inset); }
+.diagnostic-area figcaption { margin-top: 4px; color: var(--muted); font-size: 12px; }
+.diagnostic-area .table-wrap { margin-block: 8px; }
+.diagnostic-area td { white-space: normal; }
+.diagnostic-area .ocr-characters { font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+#diagnostic-areas > p { padding: 10px 15px; }

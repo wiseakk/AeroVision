@@ -18,7 +18,7 @@
         <a href="#research" data-section="research"><span class="nav-icon" aria-hidden="true">▥</span>Исследование</a>
         <a href="#settings" data-section="settings"><span class="nav-icon" aria-hidden="true">⚙</span>Настройки</a>
       </nav>
-      <footer><span class="status-dot"></span> Локальная обработка <small>0.1 Alpha</small></footer>
+      <footer><span class="status-dot"></span> Локальная обработка <small>0.2</small></footer>
     </aside>
     <main>
       <header class="topbar"><span>AeroVision Studio</span><span class="breadcrumb" aria-hidden="true">/</span><strong id="section-label">Мониторинг</strong><span id="runtime-top" class="pill top-status">Проверка моделей</span></header>
@@ -30,6 +30,7 @@
           <label>Источник<select id="source-kind"><option value="sample">Контрольная сцена</option><option value="image">Файл изображения</option><option value="video">Видеофайл</option><option value="camera">USB · V4L2</option></select></label>
           <label id="file-field" class="file-field" hidden>Локальный файл<input type="file" id="source-file"></label>
           <label id="camera-field" hidden>Интерфейс захвата<select id="camera-device"></select></label>
+          <label id="diagnostic-field" class="inline"><input id="diagnostic-mode" type="checkbox"> Диагностика OCR</label>
           <div class="source-actions"><button type="button" class="secondary" id="scan-devices" hidden>Обновить</button><button type="submit" class="primary" id="start-source">Обработать</button><button type="button" class="secondary" id="stop-source" disabled>Остановить</button></div>
         </form>
         <p id="monitor-status" class="notice" role="status">Загрузка настроек…</p>
@@ -44,7 +45,11 @@
           <article class="panel view"><header><h2>После Enhance</h2><span class="muted" id="enhance-status">—</span></header><div class="screen" id="monitor-enhanced"></div></article>
         </div>
         <article class="panel data-panel"><header><h2>Распознавание</h2><span id="frame-label" class="muted"></span></header>
-          <div class="table-wrap"><table><thead><tr><th>Знак</th><th>Источник области</th><th>Оценка OCR</th><th>Качество</th><th>Fusion</th></tr></thead><tbody id="monitor-readings"><tr><td colspan="5">Ожидание кадра</td></tr></tbody></table></div>
+          <div class="table-wrap"><table><thead><tr><th>Знак</th><th>Источник области</th><th>Средняя оценка CTC</th><th>Причина отказа</th><th>Качество</th><th>Fusion</th></tr></thead><tbody id="monitor-readings"><tr><td colspan="6">Ожидание кадра</td></tr></tbody></table></div>
+        </article>
+        <article class="panel data-panel" id="diagnostic-panel" hidden>
+          <header><h2>Диагностика OCR</h2><span class="muted">Оценки CTC относятся к символам</span></header>
+          <div id="diagnostic-areas"></div>
         </article>
       </section>
 
@@ -97,7 +102,7 @@
         <div class="section-heading"><div><h1 id="settings-title">Настройки</h1><p>Локальные параметры захвата и обработки</p></div></div>
         <form id="settings-form" class="settings-grid">
           <article class="panel form-panel"><header><h2>Вычисление и модели</h2></header>
-            <div class="fields"><label>Устройство<select id="device"><option value="auto">Автоматически</option><option value="cpu">CPU</option><option value="cuda">NVIDIA CUDA</option></select></label><label>Детектор<select id="detector"><option value="hybrid">YOLOX + геометрия</option><option value="yolox">YOLOX-tiny</option><option value="geometry">Геометрия</option></select></label>
+            <div class="fields"><label>Устройство<select id="device"><option value="auto">Автоматически</option><option value="cpu">CPU</option><option value="cuda">NVIDIA CUDA</option></select></label><label>Детектор<select id="detector"><option value="hybrid">YOLOX + геометрия</option><option value="yolox">YOLOX-tiny</option><option value="geometry">Геометрические кандидаты</option></select></label>
               <label>Порог детекции<input type="number" id="detection-threshold" min=".05" max=".95" step=".01" required></label><label>Порог OCR<input type="number" id="recognition-threshold" min="0" max="1" step=".01" required></label>
               <ul id="models" class="models"></ul><button type="button" class="secondary" id="check-models">Проверить файлы моделей</button></div>
           </article>

@@ -31,3 +31,4 @@
 | CPython, SQLite | PSF-2.0 для CPython, public domain для SQLite. [CPython](https://github.com/python/cpython), [SQLite](https://sqlite.org/copyright.html). |
 | uv, curl | MIT или Apache-2.0 для uv, curl license для curl. [Astral](https://github.com/astral-sh/uv), [curl](https://curl.se/docs/copyright.html). |
 | Linux V4L2 | Системный интерфейс Linux. [Документация ядра](https://www.kernel.org/doc/html/latest/userspace-api/media/v4l/vidioc-querycap.html). |
+| librsvg, DejaVu Sans, DejaVu Sans Mono | Генерация независимых цифровых сцен и печатной карточки. librsvg распространяется по LGPL и вызывается как системная программа. DejaVu сохраняет лицензию Bitstream Vera и уведомления авторов глифов. [GNOME librsvg](https://gnome.pages.gitlab.gnome.org/librsvg/), [DejaVu Fonts](https://github.com/dejavu-fonts/dejavu-fonts/blob/master/LICENSE). |

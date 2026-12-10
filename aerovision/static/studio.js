@@ -112,6 +112,120 @@ function makeRows(id, rows, empty, columns) {
   }
 }
 
+const rejectionName = {
+  geometry: "Геометрия",
+  no_text: "Нет текста",
+  format: "Формат",
+  low_confidence: "Низкая оценка CTC",
+  conflict: "Расхождение OCR",
+  unconfirmed_detection: "Область не подтверждена YOLOX",
+};
+const perspectiveName = {
+  disabled: "Коррекция перспективы отключена",
+  no_corners: "Контур для коррекции перспективы отсутствует",
+  invalid_corners: "Контур непригоден для коррекции перспективы",
+  rectified: "Перспектива скорректирована",
+};
+
+function rejectionMessage(result) {
+  if (!result.reason) return "—";
+  return [rejectionName[result.reason], result.detail].filter(Boolean).join(" · ");
+}
+
+function diagnosticTrials(title, reading) {
+  const block = document.createElement("section");
+  const heading = document.createElement("h2");
+  heading.textContent = title;
+  block.append(heading);
+  if (!reading) return block;
+  const note = document.createElement("p");
+  note.className = "notice";
+  note.textContent = reading.text ?? rejectionMessage(reading);
+  block.append(note);
+  for (const trial of reading.trials) {
+    const summary = document.createElement("p");
+    summary.className = "muted";
+    summary.textContent = (trial.layout === "projection" ? "Основное разделение" : "Альтернативное разделение") +
+      " · " + (trial.text ?? rejectionMessage(trial));
+    block.append(summary);
+    if (!trial.fields.length) continue;
+    const container = document.createElement("div");
+    container.className = "table-wrap";
+    const table = document.createElement("table");
+    const header = table.createTHead().insertRow();
+    for (const label of ["Поле", "Исходный вывод", "Оценки CTC по символам"]) {
+      const cell = document.createElement("th");
+      cell.scope = "col";
+      cell.textContent = label;
+      header.append(cell);
+    }
+    const body = table.createTBody();
+    for (const field of trial.fields) {
+      const row = body.insertRow();
+      row.insertCell().textContent = field.name === "main" ? "Основная часть" : "Регион";
+      row.insertCell().textContent = field.raw ? "«" + field.raw + "»" : "—";
+      const scores = row.insertCell();
+      scores.className = "ocr-characters";
+      scores.textContent = field.characters.map(item => (item.symbol === " " ? "␣" : item.symbol) +
+        " " + percent(item.score)).join(" · ") || "—";
+    }
+    container.append(table);
+    block.append(container);
+  }
+  return block;
+}
+
+function showDiagnostics(frame) {
+  $("diagnostic-panel").hidden = !frame.diagnostic_mode;
+  const target = $("diagnostic-areas");
+  target.replaceChildren();
+  if (!frame.diagnostic_mode) return;
+  if (!frame.observations.length) {
+    const empty = document.createElement("p");
+    empty.className = "muted";
+    empty.textContent = "Для диагностики нужны найденные области.";
+    target.append(empty);
+  }
+  for (const [index, row] of frame.observations.entries()) {
+    const area = document.createElement("details");
+    area.className = "diagnostic-area";
+    area.open = index === 0;
+    const heading = document.createElement("summary");
+    heading.textContent = "Область " + (index + 1) + " · " + row.detector + " · " +
+      (row.display_text ?? rejectionMessage(row));
+    area.append(heading);
+    const diagnostics = row.diagnostics;
+    if (diagnostics) {
+      const crops = document.createElement("div");
+      crops.className = "views";
+      for (const [caption, source] of [
+        ["Исходная область", diagnostics.crop_original],
+        ["После выравнивания перспективы", diagnostics.crop_rectified],
+        ["Область на входе OCR после Enhance", diagnostics.crop_processed],
+      ]) {
+        if (!source) continue;
+        const figure = document.createElement("figure");
+        const image = new Image();
+        image.src = source;
+        image.alt = caption;
+        const text = document.createElement("figcaption");
+        text.textContent = caption;
+        figure.append(image, text);
+        crops.append(figure);
+      }
+      const note = document.createElement("p");
+      note.className = "muted";
+      note.textContent = perspectiveName[diagnostics.perspective];
+      area.append(crops, note, diagnosticTrials("OCR исходной области", diagnostics.original));
+      if (diagnostics.rectified) area.append(diagnosticTrials("OCR после выравнивания", diagnostics.rectified));
+      if ($("enhance-status").textContent === "Включён") {
+        area.append(diagnosticTrials("OCR после Enhance", diagnostics.processed));
+      }
+    }
+    target.append(area);
+  }
+}
+
 async function showFrame(frame, overlayOnly = false) {
   if (!overlayOnly) {
     latestFrame = frame;
@@ -125,16 +239,16 @@ async function showFrame(frame, overlayOnly = false) {
     $("frame-label").textContent = "Кадр " + (frame.index + 1) +
       (frame.pts_ms == null ? "" : " · " + number(frame.pts_ms / 1000, 2) + " с");
     makeRows("monitor-readings", frame.observations.map(row => [
-      {text: row.display_text || "Отказ OCR", className: row.text ? "plate good" : "muted",
-        title: row.raw ? "Вывод модели · " + row.raw : ""},
-      row.detector + " · " + percent(row.detection_score),
-      percent(row.confidence), percent(row.quality),
+      {text: row.display_text || "Отказ", className: row.text ? "plate good" : "muted"},
+      row.detector + " · " + (row.confirmed_detection ? percent(row.detection_score) : "кандидат"),
+      percent(row.confidence), {text: rejectionMessage(row), className: "reason"}, percent(row.quality),
       row.fusion ? {
         text: (row.fusion.display_text || "Нет консенсуса") + " · " + row.fusion.support + "/" + row.fusion.observations,
         title: "Трек " + row.track + " · согласие " + percent(row.fusion.agreement),
         className: row.fusion.text ? "good" : "muted",
       } : "—",
-    ]), "Области регистрационных знаков не найдены", 5);
+    ]), "Области регистрационных знаков не найдены", 6);
+    showDiagnostics(frame);
   }
   const rows = $("show-overlay").checked ? frame.observations : [];
   await Promise.all([
@@ -166,6 +280,7 @@ async function refreshDevices() {
 
 function updateSource() {
   const kind = $("source-kind").value;
+  $("diagnostic-field").hidden = kind !== "image" && kind !== "sample";
   $("file-field").hidden = kind !== "image" && kind !== "video";
   $("source-file").accept = kind === "image" ? "image/*" : "video/*,.avi,.mkv";
   $("camera-field").hidden = $("scan-devices").hidden = kind !== "camera";
@@ -226,7 +341,8 @@ async function startSource(event) {
   status("monitor-status", "Подготовка источника и моделей…");
   try {
     if (kind === "sample") {
-      const frame = await (await request("/api/sample", post(settings.processing, signal))).json();
+      const query = "?diagnostics=" + $("diagnostic-mode").checked;
+      const frame = await (await request("/api/sample" + query, post(settings.processing, signal))).json();
       if (signal.aborted) return;
       await showFrame(frame);
       status("monitor-status", "Синтетический кадр · эталон " + frame.truth + ". " + frame.notes.join(" "));
@@ -235,7 +351,8 @@ async function startSource(event) {
       await readStream(response, signal);
     } else {
       const suffix = file.name.lastIndexOf(".") >= 0 ? file.name.slice(file.name.lastIndexOf(".")) : "";
-      const query = new URLSearchParams({suffix, options: JSON.stringify(settings.processing)});
+      const query = new URLSearchParams({suffix, options: JSON.stringify(settings.processing),
+        diagnostics: kind === "image" && $("diagnostic-mode").checked});
       const response = await request("/api/process/" + kind + "?" + query, {
         method: "POST", headers: {"Content-Type": "application/octet-stream"}, body: file, signal,
       });
