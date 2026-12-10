@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111419">
+  <title>AeroVision Studio</title>
+  <link rel="stylesheet" href="/static/studio.css">
+  <script src="/static/studio.js" defer></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="#monitoring"><span class="brand-icon" aria-hidden="true">⌖</span><span>AeroVision<small>STUDIO</small></span></a>
+      <nav aria-label="Разделы Studio">
+        <a href="#monitoring" data-section="monitoring"><span class="nav-icon" aria-hidden="true">◉</span>Мониторинг</a>
+        <a href="#laboratory" data-section="laboratory"><span class="nav-icon" aria-hidden="true">◇</span>Лаборатория</a>
+        <a href="#research" data-section="research"><span class="nav-icon" aria-hidden="true">▥</span>Исследование</a>
+        <a href="#settings" data-section="settings"><span class="nav-icon" aria-hidden="true">⚙</span>Настройки</a>
+      </nav>
+      <footer><span class="status-dot"></span> Локальная обработка <small>0.1 Alpha</small></footer>
+    </aside>
+    <main>
+      <header class="topbar"><span>AeroVision Studio</span><span class="breadcrumb" aria-hidden="true">/</span><strong id="section-label">Мониторинг</strong><span id="runtime-top" class="pill top-status">Проверка моделей</span></header>
+      <div id="startup-error" class="notice error" role="alert" hidden></div>
+
+      <section id="monitoring" class="section" aria-labelledby="monitor-title">
+        <div class="section-heading"><div><h1 id="monitor-title">Мониторинг</h1><p>Захват и распознавание регистрационных знаков</p></div></div>
+        <form id="source-form" class="panel source-bar">
+          <label>Источник<select id="source-kind"><option value="sample">Контрольная сцена</option><option value="image">Файл изображения</option><option value="video">Видеофайл</option><option value="camera">USB · V4L2</option></select></label>
+          <label id="file-field" class="file-field" hidden>Локальный файл<input type="file" id="source-file"></label>
+          <label id="camera-field" hidden>Интерфейс захвата<select id="camera-device"></select></label>
+          <div class="source-actions"><button type="button" class="secondary" id="scan-devices" hidden>Обновить</button><button type="submit" class="primary" id="start-source">Обработать</button><button type="button" class="secondary" id="stop-source" disabled>Остановить</button></div>
+        </form>
+        <p id="monitor-status" class="notice" role="status">Загрузка настроек…</p>
+        <div class="telemetry" aria-label="Измеренные параметры">
+          <div class="panel stat"><span>Вычисление</span><strong id="metric-device">—</strong><small id="metric-mode">ONNX Runtime</small></div>
+          <div class="panel stat"><span>Скорость обработки</span><strong id="metric-fps">—</strong><small id="metric-source-fps">FPS</small></div>
+          <div class="panel stat"><span>Задержка кадра</span><strong id="metric-latency">—</strong><small>мс</small></div>
+          <div class="panel stat"><span>Размер кадра</span><strong id="metric-dimensions">—</strong><small>пиксели</small></div>
+        </div>
+        <div class="views">
+          <article class="panel view"><header><h2>Исходный сигнал</h2><label class="inline"><input id="show-overlay" type="checkbox" checked> Области</label></header><div class="screen" id="monitor-original"></div></article>
+          <article class="panel view"><header><h2>После Enhance</h2><span class="muted" id="enhance-status">—</span></header><div class="screen" id="monitor-enhanced"></div></article>
+        </div>
+        <article class="panel data-panel"><header><h2>Распознавание</h2><span id="frame-label" class="muted"></span></header>
+          <div class="table-wrap"><table><thead><tr><th>Знак</th><th>Источник области</th><th>Оценка OCR</th><th>Качество</th><th>Fusion</th></tr></thead><tbody id="monitor-readings"><tr><td colspan="5">Ожидание кадра</td></tr></tbody></table></div>
+        </article>
+      </section>
+
+      <section id="laboratory" class="section" aria-labelledby="lab-title" hidden>
+        <div class="section-heading"><div><h1 id="lab-title">Лаборатория</h1><p>Синтетический сигнал Pioneer FPV · 480 × 320 · 25 FPS</p></div></div>
+        <div class="lab-grid">
+          <form id="lab-form" class="panel form-panel">
+            <header><h2>Симулятор</h2><button type="button" class="secondary compact" id="reset-sim">Восстановить пресет</button></header>
+            <div class="fields pair"><label>Seed<input id="sim-seed" type="number" min="0" max="4294967295" required></label><label>Кадров в видео<input id="sim-frames" type="number" min="1" max="250" required></label></div>
+            <div id="sliders" class="fields sliders"></div>
+            <div class="panel-actions"><button type="submit" class="primary">Сравнить</button><button type="button" class="secondary" id="export-image">PNG + эталон</button><button type="button" class="secondary" id="export-video">AVI + эталон</button></div>
+          </form>
+          <div>
+            <p class="notice" id="lab-status" role="status">Выберите параметры симуляции.</p>
+            <div class="views lab-views">
+              <article class="panel view lab-clean"><header><h2>Контрольная сцена</h2><span id="lab-truth" class="pill">Эталон —</span></header><div class="screen" id="lab-clean"></div></article>
+              <article class="panel view"><header><h2>Искажённый сигнал</h2></header><div class="screen" id="lab-original"></div><p id="lab-baseline-result" class="view-caption">OCR —</p></article>
+              <article class="panel view"><header><h2>После Enhance</h2></header><div class="screen" id="lab-enhanced"></div><p id="lab-enhance-result" class="view-caption">OCR —</p></article>
+              <article class="panel view" id="ocr-original-panel" hidden><header><h2>Область OCR до Enhance</h2></header><div class="screen crop" id="ocr-original"></div></article>
+              <article class="panel view" id="ocr-enhanced-panel" hidden><header><h2>Область OCR после Enhance</h2></header><div class="screen crop" id="ocr-enhanced"></div></article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="research" class="section" aria-labelledby="research-title" hidden>
+        <div class="section-heading"><div><h1 id="research-title">Исследование</h1><p>Воспроизводимое сравнение базового режима и Enhance</p></div></div>
+        <form id="benchmark-form" class="panel form-panel">
+          <header><h2>Параметры эксперимента</h2><button type="submit" class="primary" id="start-benchmark">Запустить benchmark</button></header>
+          <div class="fields benchmark-fields">
+            <label>Seed<input type="number" id="benchmark-seed" min="0" max="4294967295" required></label>
+            <label>Клипов на уровень<input type="number" id="benchmark-clips" min="1" max="40" required></label>
+            <label>Кадров в клипе<input type="number" id="benchmark-frames" min="2" max="25" required></label>
+            <label>Уровни через пробел<input type="text" id="benchmark-levels" required></label>
+            <label>Сохранённые прогоны<select id="history"><option value="">Выберите прогон</option></select></label>
+          </div>
+        </form>
+        <p class="notice" id="benchmark-status" role="status">Нет активного эксперимента.</p>
+        <progress id="benchmark-progress" aria-label="Прогресс эксперимента" hidden></progress>
+        <div id="experiment-results" hidden>
+          <article class="panel chart-panel"><header><div><h2>Зависимость качества от искажений</h2><p id="run-information" class="muted"></p></div><div class="download-links"><a id="download-csv" class="secondary" download>CSV</a><a id="download-json" class="secondary" download>JSON</a></div></header>
+            <label class="chart-select">Метрика<select id="plot-mode"><option value="exact_match">Полное совпадение</option><option value="recall">Полнота обнаружения</option><option value="precision">Точность обнаружения</option><option value="cer">Character Error Rate</option><option value="fusion_exact">Полное совпадение Fusion</option></select></label>
+            <canvas id="accuracy-plot" role="img" aria-label="График выбранной метрики по уровням искажений"></canvas>
+          </article>
+          <article class="panel data-panel"><header><h2>Измерения</h2><span id="memory-info" class="muted"></span></header><div class="table-wrap"><table><thead id="benchmark-columns"></thead><tbody id="benchmark-rows"></tbody></table></div></article>
+        </div>
+      </section>
+
+      <section id="settings" class="section" aria-labelledby="settings-title" hidden>
+        <div class="section-heading"><div><h1 id="settings-title">Настройки</h1><p>Локальные параметры захвата и обработки</p></div></div>
+        <form id="settings-form" class="settings-grid">
+          <article class="panel form-panel"><header><h2>Вычисление и модели</h2></header>
+            <div class="fields"><label>Устройство<select id="device"><option value="auto">Автоматически</option><option value="cpu">CPU</option><option value="cuda">NVIDIA CUDA</option></select></label><label>Детектор<select id="detector"><option value="hybrid">YOLOX + геометрия</option><option value="yolox">YOLOX-tiny</option><option value="geometry">Геометрия</option></select></label>
+              <label>Порог детекции<input type="number" id="detection-threshold" min=".05" max=".95" step=".01" required></label><label>Порог OCR<input type="number" id="recognition-threshold" min="0" max="1" step=".01" required></label>
+              <ul id="models" class="models"></ul><button type="button" class="secondary" id="check-models">Проверить файлы моделей</button></div>
+          </article>
+          <article class="panel form-panel"><header><h2>Enhance и Fusion</h2></header><div class="fields check-list">
+            <label><input id="enhance-enabled" type="checkbox"> Включить Enhance</label><label><input id="enhance-denoise" type="checkbox"> Шумоподавление</label>
+            <label><input id="enhance-contrast" type="checkbox"> Локальный контраст</label><label><input id="enhance-sharpen" type="checkbox"> Повышение резкости</label>
+            <label><input id="enhance-stripes" type="checkbox"> Подавление горизонтальных помех</label><label><input id="enhance-perspective" type="checkbox"> Коррекция перспективы области OCR</label>
+            <label><input id="fusion" type="checkbox"> Сопоставлять последовательные кадры</label></div>
+          </article>
+          <article class="panel form-panel"><header><h2>Параметры V4L2</h2></header><div class="fields pair">
+            <label>Ширина<input id="camera-width" type="number" min="160" max="3840" required></label><label>Высота<input id="camera-height" type="number" min="120" max="2160" required></label>
+            <label>FPS<input id="camera-fps" type="number" min="1" max="120" required></label><label>Формат<select id="camera-fourcc"><option>YUYV</option><option>MJPG</option></select></label>
+          </div></article>
+          <div class="settings-actions"><button type="submit" class="primary">Применить</button><button type="button" class="secondary" id="restore-settings">Восстановить исходные</button><p class="notice" id="settings-status" role="status"></p></div>
+        </form>
+      </section>
+      <noscript><p class="notice error">Для Studio требуется JavaScript.</p></noscript>
+    </main>
+  </div>
+</body>
+</html>

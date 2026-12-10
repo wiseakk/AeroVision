@@ -1,0 +1,24 @@
+model_dir = "models"
+data_dir = "data"
+max_upload_mib = 256
+
+[processing]
+device = "auto"
+detector = "hybrid"
+detection_threshold = 0.30
+recognition_threshold = 0.55
+fusion = true
+
+[processing.enhance]
+enabled = true
+denoise = true
+contrast = true
+sharpen = true
+stripes = false
+perspective = true
+
+[camera]
+width = 480
+height = 320
+fps = 25
+fourcc = "YUYV"
