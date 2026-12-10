@@ -1,0 +1,41 @@
+{
+  "ru": {
+    "subtitle": "Локальная лаборатория аналогового FPV",
+    "skip": "К содержанию", "navigation": "Навигация", "research": "Исследования", "start": "Установка", "locale": "English",
+    "intro": "Исследование распознавания регистрационных знаков на контролируемых учебных сценах с аналоговыми видеопомехами.",
+    "results": "Смотреть измерения", "physical": "Физический FPV", "image_alt": "Studio показывает учебный AVI и измерения FPV",
+    "image_caption": "Учебный видеосигнал и фактическая телеметрия Studio.",
+    "studio_title": "Один интерфейс для испытаний",
+    "studio_text": "Локальное воспроизведение, анализ потока, сравнение моделей и разметка учебных макетов.",
+    "lab_alt": "Сравнение PP-OCRv5 и CNN + BiGRU в Studio", "method": "Методика", "simulator": "Симулятор аналоговых помех",
+    "simulator_text": "Детерминированный AVI воспроизводит смаз, горизонтальные полосы, шум и изменение перспективы. Учебный стенд добавляет пропуски, чёрные кадры и программные разрывы соединения.",
+    "architecture": "От кадра до отчёта", "architecture_text": "Приём кадров отделён от OCR. FPV-монитор готовит последнее превью независимо от моделей.",
+    "capture": "V4L2 / локальный файл", "validation": "Проверка формата", "report": "Лабораторный отчёт",
+    "model_text": "Компактная модель получила веса после обучения на искусственных карточках. Эксперимент использует известные CNN, GRU и CTC. В штатной Studio работает PP-OCRv5.",
+    "parameters": "обучаемых параметров", "measurements": "Опубликованные измерения", "research_text": "Выберите выборку и метрику. Наборы 0.3 и 0.4 сравниваются раздельно.",
+    "dataset": "Выборка", "metric": "Метрика", "loading": "Загрузка данных…", "source": "Источник",
+    "training": "Обучение и CER", "calibration": "Калибровка достоверности", "project": "Разработка", "history": "История версий",
+    "setup_text": "Python 3.14.10, Linux x86‑64. CPU поддерживается. Для NVIDIA CUDA предусмотрена отдельная установка через ./scripts/install.sh --cuda.",
+    "documentation": "Документация", "first_run": "Первый запуск с приёмником", "stability": "Аудит стабильности", "licenses": "Лицензии сторонних компонентов",
+    "limits": "Границы исследования", "limits_text": "Сравнение OCR проводилось на синтетических вырезках. Незнакомые шрифты увеличили долю ошибочно принятых строк компактной модели. Калибровка пока не проверена на физических кадрах. Фотографии разрешены только для согласованных учебных макетов."
+  },
+  "en": {
+    "subtitle": "Local analog FPV research workstation",
+    "skip": "Skip to content", "navigation": "Navigation", "research": "Research", "start": "Installation", "locale": "Русский",
+    "intro": "A research project for reading license plate text in controlled teaching scenes with analog video interference.",
+    "results": "Explore measurements", "physical": "Physical FPV", "image_alt": "Studio displays a synthetic AVI and FPV measurements",
+    "image_caption": "Synthetic video source and live Studio telemetry.",
+    "studio_title": "One workstation for controlled tests", "studio_text": "Local video playback, stream diagnostics, model comparison and manual annotation of printed props.",
+    "lab_alt": "PP-OCRv5 and CNN + BiGRU comparison in Studio", "method": "Method", "simulator": "Analog interference simulator",
+    "simulator_text": "Deterministic AVI generation reproduces blur, horizontal bands, noise and perspective shifts. The test adapter adds gaps, black frames and scripted disconnections.",
+    "architecture": "From frame to report", "architecture_text": "Video acquisition is independent of OCR. The FPV monitor prepares the latest preview with no model weights required.",
+    "capture": "V4L2 / local file", "validation": "Format validation", "report": "Lab report",
+    "model_text": "The compact model uses weights trained on synthetic teaching cards. The implementation uses established CNN, GRU and CTC techniques. Production Studio uses PP-OCRv5.",
+    "parameters": "trainable parameters", "measurements": "Published measurements", "research_text": "Pick a split and a metric. The 0.3 and 0.4 datasets are reported separately.",
+    "dataset": "Dataset", "metric": "Metric", "loading": "Loading results…", "source": "Source",
+    "training": "Training and CER", "calibration": "Confidence calibration", "project": "Development", "history": "Version history",
+    "setup_text": "Python 3.14.10 on Linux x86‑64. CPU is supported. For NVIDIA CUDA, use ./scripts/install.sh --cuda.",
+    "documentation": "Documentation", "first_run": "First receiver run", "stability": "Stability audit", "licenses": "Third-party licenses",
+    "limits": "Study limitations", "limits_text": "OCR was evaluated on synthetic crops. Unseen fonts increased incorrect accepted reads for the compact model. Calibration has yet to be verified on physical frames. Photographs are limited to agreed teaching props."
+  }
+}

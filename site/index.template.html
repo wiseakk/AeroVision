@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="@@lang@@">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="@@intro@@">
+  <meta name="theme-color" content="#11131b">
+  <title>AeroVision · @@subtitle@@</title>
+  <link rel="stylesheet" href="@@root@@assets/site.css">
+  <script src="@@root@@assets/site.js" defer></script>
+</head>
+<body data-root="@@root@@">
+  <a class="skip" href="#content">@@skip@@</a>
+  <header class="site-header">
+    <a class="brand" href="@@root@@">AeroVision</a>
+    <nav aria-label="@@navigation@@"><a href="#studio">Studio</a><a href="#research">@@research@@</a><a href="#start">@@start@@</a></nav>
+    <a class="locale" href="@@alternate@@" hreflang="@@alternate_lang@@">@@locale@@</a>
+  </header>
+  <main id="content">
+    <section class="hero">
+      <div>
+        <p class="eyebrow">@@subtitle@@</p>
+        <h1>AeroVision</h1>
+        <p class="hero-lead">@@intro@@</p>
+        <div class="actions"><a class="button" href="#research">@@results@@</a><a class="button secondary" href="https://github.com/wiseakk/AeroVision">GitHub</a></div>
+        <p class="status">@@physical@@ <strong>NOT RUN</strong></p>
+      </div>
+      <figure><img src="@@root@@assets/studio-fpv.png" alt="@@image_alt@@" width="1440" height="954"><figcaption>@@image_caption@@</figcaption></figure>
+    </section>
+    <section id="studio" class="section">
+      <header><p class="eyebrow">Studio</p><h2>@@studio_title@@</h2><p>@@studio_text@@</p></header>
+      <div class="gallery">
+        <figure><img src="@@root@@assets/studio-models.png" alt="@@lab_alt@@" loading="lazy" width="1440" height="914"><figcaption>@@lab_alt@@</figcaption></figure>
+        <article class="card"><h3>@@simulator@@</h3><p>@@simulator_text@@</p><a href="https://github.com/wiseakk/AeroVision/blob/main/docs/EXPERIMENTS.md">@@method@@</a></article>
+      </div>
+    </section>
+    <section class="section" id="architecture">
+      <header><p class="eyebrow">@@method@@</p><h2>@@architecture@@</h2><p>@@architecture_text@@</p></header>
+      <ol class="flow"><li>@@capture@@</li><li>YOLOX / Enhance</li><li>OCR / CTC</li><li>@@validation@@</li><li>@@report@@</li></ol>
+      <article class="card model"><div><h3>CNN + BiGRU</h3><p>@@model_text@@</p></div><div><strong>152 815</strong><p>@@parameters@@</p></div></article>
+    </section>
+    <section class="section" id="research">
+      <header><p class="eyebrow">@@measurements@@</p><h2>@@research@@</h2><p>@@research_text@@</p></header>
+      <div class="card research">
+        <div class="filters"><label>@@dataset@@ <select id="dataset" disabled></select></label><label>@@metric@@ <select id="metric" disabled></select></label></div>
+        <p role="status" id="research-message">@@loading@@</p>
+        <div class="bars" id="bars"></div>
+        <p class="source" id="source"></p>
+        <div class="actions"><a href="@@root@@assets/research.json" download>JSON</a><a href="@@root@@assets/ocr-summary.csv" download>CSV · 0.3</a><a href="@@root@@assets/ocr-training.csv" download>CSV · 0.4</a></div>
+      </div>
+      <div class="gallery plots">
+        <figure><a href="@@root@@assets/training.png"><img src="@@root@@assets/training.png" alt="@@training@@ " loading="lazy"></a><figcaption>@@training@@</figcaption></figure>
+        <figure><a href="@@root@@assets/calibration.png"><img src="@@root@@assets/calibration.png" alt="@@calibration@@" loading="lazy"></a><figcaption>@@calibration@@</figcaption></figure>
+      </div>
+    </section>
+    <section class="section" id="history">
+      <header><p class="eyebrow">@@project@@</p><h2>@@history@@</h2></header>
+      <ul class="timeline" id="timeline"><li>@@loading@@</li></ul>
+    </section>
+    <section class="section" id="start">
+      <header><p class="eyebrow">CachyOS / Arch Linux</p><h2>@@start@@</h2><p>@@setup_text@@</p></header>
+      <div class="gallery">
+        <pre><code>git clone https://github.com/wiseakk/AeroVision.git
+cd AeroVision
+./scripts/install.sh
+./scripts/run.sh</code></pre>
+        <article class="card"><h3>@@documentation@@</h3><ul class="links"><li><a href="https://github.com/wiseakk/AeroVision/blob/main/docs/FPV_FIRST_RUN.md">@@first_run@@</a></li><li><a href="https://github.com/wiseakk/AeroVision/blob/main/docs/STABILITY_AUDIT.md">@@stability@@</a></li><li><a href="https://github.com/wiseakk/AeroVision/blob/main/THIRD_PARTY.md">@@licenses@@</a></li></ul></article>
+      </div>
+      <aside class="card limits"><h3>@@limits@@</h3><p>@@limits_text@@</p></aside>
+    </section>
+  </main>
+  <footer><span>AeroVision</span><a href="https://github.com/wiseakk/AeroVision">GitHub</a></footer>
+</body>
+</html>
