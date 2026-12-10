@@ -43,3 +43,13 @@
 | Tesseract OCR 5.5.4 и tessdata_best eng | Apache-2.0. [Движок Tesseract](https://github.com/tesseract-ocr/tesseract/tree/5.5.4), [английские веса tessdata_best на ревизии 9ddc24e](https://github.com/tesseract-ocr/tessdata_best/tree/9ddc24e750eec0994223a9edc3fcb434a2244f3b). Используется системная libtesseract с её зависимостью Leptonica. [Руководство Tesseract](https://tesseract-ocr.github.io/tessdoc/) |
 | Liberation Sans и Noto Sans | SIL Open Font License 1.1. [Liberation Fonts](https://github.com/liberationfonts/liberation-fonts/blob/main/LICENSE), [Noto Fonts](https://github.com/notofonts/latin-greek-cyrillic/blob/main/OFL.txt). Две гарнитуры DejaVu с исходным авторством указаны выше. |
 | Matplotlib 3.10.8 | Лицензия Matplotlib Development Team на основе PSF. [Авторство и лицензия](https://matplotlib.org/stable/project/license.html). Зависимости и версии выделены в [research.txt](requirements/research.txt), их оригинальные уведомления поставляются в колёсах. |
+
+## OCR Training 0.4
+
+| Компонент | Источник и лицензия |
+|---|---|
+| PyTorch 2.15.0+cu132 | [PyTorch Contributors](https://github.com/pytorch/pytorch/blob/v2.15.0/LICENSE), BSD-3-Clause для основной части. Колесо включает компоненты с отдельными уведомлениями, перечисленными в его метаданных. |
+| ONNX 1.23.2, ONNX IR 1.2.0, ONNX Script 0.7.2 | [ONNX](https://github.com/onnx/onnx/blob/main/LICENSE) и [ONNX IR](https://github.com/onnx/ir-py) — Apache-2.0. [ONNX Script](https://github.com/microsoft/onnxscript) — MIT. |
+| CUDA 13.2 и cuDNN 9.26 | Для обучения используются закреплённые колёса NVIDIA из [train.txt](requirements/train.txt) и установленный системный драйвер. [NVIDIA CUDA EULA](https://docs.nvidia.com/cuda/eula/index.html) · [NVIDIA cuDNN SLA](https://docs.nvidia.com/deeplearning/cudnn/latest/reference/sla.html). |
+| Liberation Mono и Noto Serif | SIL Open Font License 1.1 для ранее атрибутированных семейств. Использованы в выборе новых шрифтов. SHA-256 конкретных файлов приведены в [dataset-lock.json](research/ocr_training/dataset-lock.json). |
+| Методы OCR | CTC по [Graves et al.](https://www.cs.toronto.edu/~graves/icml_2006.pdf), схема CNN + рекуррентный блок по мотивам [Shi, Bai и Yao](https://arxiv.org/abs/1507.05717), вариант последовательностных свёрток сопоставлен с подходом [Bai, Kolter и Koltun](https://arxiv.org/abs/1803.01271). Экспериментальная реализация и обученные веса AeroVision содержат локальную конфигурацию и собственный синтетический корпус. |

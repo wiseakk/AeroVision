@@ -54,3 +54,4 @@ mkdir -p exports
 - [Протокол испытаний с физическими макетами](docs/PHYSICAL_TEST.md)
 - [Сторонние компоненты и авторство](THIRD_PARTY.md)
 - [Исследование OCR 0.3 на зафиксированном синтетическом наборе](docs/OCR_RESEARCH.md)
+- [Обучение экспериментальной OCR 0.4 и сравнение с PP-OCRv5](docs/OCR_TRAINING.md)

@@ -1,0 +1,75 @@
+{
+  "protocol_sha256": "aca60c205a467a998be30ef3ebbe93c927c90b59bf3a778072ed6034e0d8b6d8",
+  "manifests": {
+    "pilot_train": {
+      "sha256": "61e4e3b63c7a59e253f2b33f820208ed9402162e1244dc66f5605b5ff616ca5b",
+      "positives": 1536,
+      "negatives": 384
+    },
+    "pilot_val": {
+      "sha256": "154ee0bfb3c5c66edc899661c26aa385865b5a207e3d235891d1c0cc60e0e704",
+      "positives": 384,
+      "negatives": 96
+    },
+    "train": {
+      "sha256": "446a3213cdc9d605f930d8520ac5dbba61809159f4893dc57c8fdaa85ba1c7df",
+      "positives": 8192,
+      "negatives": 2048
+    },
+    "val": {
+      "sha256": "c76b27d94a13e5873d9ce34217a520038bfffcf879baa773a8280ee58f3a4583",
+      "positives": 768,
+      "negatives": 192
+    },
+    "test": {
+      "sha256": "482f4e15c1ec75506fe409725611f087fc280f6d4724dc915e12dfb994f4bb91",
+      "positives": 384,
+      "negatives": 96
+    },
+    "unseen": {
+      "sha256": "f92915cbec58d44600f77ef3eb6d27fd4de804771db789a1771d1e636aac724b",
+      "positives": 384,
+      "negatives": 96
+    }
+  },
+  "renderers": {
+    "known": {
+      "librsvg": "rsvg-convert version 2.63.4",
+      "opencv": "4.13.0",
+      "numpy": "2.4.4",
+      "fonts": {
+        "DejaVu Sans": {
+          "filename": "DejaVuSans-Bold.ttf",
+          "sha256": "b5d64817b6331723b5e59eaaa6db90057cbed58e9733f65687f110638192359f"
+        },
+        "DejaVu Sans Mono": {
+          "filename": "DejaVuSansMono-Bold.ttf",
+          "sha256": "738db66c1f30008ddc331e46ba373f0b28c9455f54f0174e4aee670d6999193a"
+        },
+        "Liberation Sans": {
+          "filename": "LiberationSans-Bold.ttf",
+          "sha256": "769673c4355020b1e28a14c366a152da410ab6b16239fe883ebc35b73624835b"
+        },
+        "Noto Sans": {
+          "filename": "NotoSans-Bold.ttf",
+          "sha256": "1df075a380fc7cb898acf64c1f7b3b4dd780de3caa860178bf929de35817a913"
+        }
+      }
+    },
+    "unseen": {
+      "librsvg": "rsvg-convert version 2.63.4",
+      "opencv": "4.13.0",
+      "numpy": "2.4.4",
+      "fonts": {
+        "Liberation Mono": {
+          "filename": "LiberationMono-Bold.ttf",
+          "sha256": "1d8d631105d4cb6c562a0d90f591d6393007d71350c089aec81c37dc8da293ed"
+        },
+        "Noto Serif": {
+          "filename": "NotoSerif-Bold.ttf",
+          "sha256": "96656aa5cec8f1d6fd0e804c1fad397e1a1cfa082e6642124e0bda68cd8363ce"
+        }
+      }
+    }
+  }
+}

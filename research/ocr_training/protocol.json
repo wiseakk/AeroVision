@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "historical_revision": "0305b7f",
+  "historical_manifest_sha256": {
+    "dev": "e97aeccc3252a9d76b8747e77d229cd2ec7c5dd49312703edd454fe836ff61ec",
+    "final": "44b714c41ed005cb4cefbc18ce029f579600c839b7ebc21b0bffe1759c9a686f"
+  },
+  "fonts": ["DejaVu Sans", "DejaVu Sans Mono", "Liberation Sans", "Noto Sans"],
+  "unseen_fonts": ["Liberation Mono", "Noto Serif"],
+  "input": {"height": 40, "width": 192},
+  "splits": {
+    "pilot_train": {"seed": 46001, "positives": 1536, "negatives": 384},
+    "pilot_val": {"seed": 46002, "positives": 384, "negatives": 96},
+    "train": {"seed": 46003, "positives": 8192, "negatives": 2048},
+    "val": {"seed": 46004, "positives": 768, "negatives": 192},
+    "test": {"seed": 46005, "positives": 384, "negatives": 96},
+    "unseen": {"seed": 46006, "positives": 384, "negatives": 96}
+  },
+  "pilot": {"seed": 46051, "epochs": 10, "batch_size": 96, "learning_rate": 0.002, "weight_decay": 0.0001},
+  "full": {"seed": 46052, "epochs": 24, "batch_size": 128, "learning_rate": 0.002, "weight_decay": 0.0001},
+  "recognition_threshold": 0.55,
+  "bootstrap_seed": 46061,
+  "bootstrap_resamples": 5000
+}
