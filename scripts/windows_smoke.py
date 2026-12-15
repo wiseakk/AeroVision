@@ -1,6 +1,7 @@
 """Black-box test of an extracted application. Only local, synthetic data."""
 
 from io import BytesIO
+import base64
 import json
 import os
 from pathlib import Path
@@ -48,7 +49,6 @@ def check_studio(client):
     assert [json.loads(row)["type"] for row in clip.text.splitlines()] == ["frame"] * 4 + ["end"]
     lab = request("POST", "/api/lab/preview", json={"simulation": {"level": 0}, "processing": settings}).json()
     assert lab["baseline"]["observations"][0]["display_text"] == lab["truth"]
-    import base64
     crop = frame["observations"][0]["diagnostics"]["crop_original"]
     result = request("POST", "/api/model-lab?device=cpu", content=base64.b64decode(crop.split(",")[1])).json()
     assert {row["id"] for row in result["models"] if row["device"] == "cpu"} == {"custom", "ppocr"}, result["models"]
@@ -77,12 +77,14 @@ def check_studio(client):
 
 
 def run(package, work, repeat):
-    environment = dict(os.environ, LOCALAPPDATA=str(work), TEMP=str(work), TMP=str(work), TMPDIR=str(work))
+    environment = dict(os.environ, LOCALAPPDATA=str(work), XDG_DATA_HOME=str(work), TEMP=str(work), TMP=str(work), TMPDIR=str(work))
     if sys.platform == "win32":
         command = [package / "AeroVision.exe"]
         environment["PATH"] = os.environ["SystemRoot"] + r"\System32"
         for name in ("PYTHONHOME", "PYTHONPATH", "VIRTUAL_ENV"):
             environment.pop(name, None)
+    elif (package / "AeroVision.sh").exists():
+        command = [package / "AeroVision.sh"]
     else:
         command = [sys.executable, "-B", "-m", "aerovision.portable"]
     log = work / "studio.log"

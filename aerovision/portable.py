@@ -48,7 +48,11 @@ async def serve():
     from .studio import create_app
 
     settings = Settings.load()
-    settings.data_dir = Path(os.environ["LOCALAPPDATA"]) / "AeroVision" / "data"
+    if sys.platform == "win32":
+        home = Path(os.environ["LOCALAPPDATA"])
+    else:
+        home = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+    settings.data_dir = home / "AeroVision" / "data"
     settings.processing.device = "cpu"
     server = uvicorn.Server(uvicorn.Config(create_app(settings), log_level="warning",
                                            loop="asyncio", http="h11", ws="none",

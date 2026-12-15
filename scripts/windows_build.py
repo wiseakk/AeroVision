@@ -39,9 +39,11 @@ def manifest(root, files):
     (root / "SHA256SUMS.txt").write_text("".join(lines), encoding="utf-8", newline="\n")
 
 
-def stage(app):
+def stage(app, lock="requirements/windows.txt"):
     files = {"config.toml", "THIRD_PARTY.md", "scripts/make_reliability_fixture.py",
-             "docs/validation/calibration-results.json", "requirements/windows.txt"}
+             "docs/validation/calibration-results.json", lock}
+    if lock == "requirements/cpu.txt":
+        files.add("requirements/common.txt")
     files.update(path for _, path in ARTIFACTS.values())
     files.update(f"research/{folder}/{file}" for folder, names in RESEARCH.items() for file in names.split())
     files.update(f"models/{name}" for name in ("eslav.onnx", "eslav.yml", "plate_yolox_tiny_640.onnx",
@@ -66,6 +68,18 @@ def stage(app):
     manifest(app, (path for path in app.rglob("*") if path.is_file()))
 
 
+def trim_wheels(lib):
+    # pip console wrappers point at the build host. Only the embedded interpreter is used.
+    for extra in ("bin", "onnxruntime/datasets"):
+        if (lib / extra).exists():
+            shutil.rmtree(lib / extra)
+    for path in (lib / "cv2/data").glob("*.xml"):
+        path.unlink()
+    for path in (lib / "numpy").rglob("tests"):
+        if path.is_dir():
+            shutil.rmtree(path)
+
+
 def build():
     if sys.platform != "win32" or sys.maxsize < 2**32:
         raise RuntimeError("Use the x64 Windows runner")
@@ -88,6 +102,7 @@ def build():
     subprocess.run([sys.executable, "-m", "pip", "install", "--target", RUNTIME / "Lib",
                     "--no-compile", "--require-hashes", "--only-binary=:all:", "-r",
                     ROOT / "requirements/windows.txt"], check=True)
+    trim_wheels(RUNTIME / "Lib")
     subprocess.run(["cl", "/nologo", "/utf-8", "/O2", "/MT", SOURCE / "launcher.c",
                     f"/Fe:{PACKAGE / 'AeroVision.exe'}", "/link", "/MANIFEST:EMBED",
                     f"/MANIFESTINPUT:{SOURCE / 'utf8.manifest'}"], cwd=DIST, check=True)

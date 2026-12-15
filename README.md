@@ -1,6 +1,15 @@
 # AeroVision
 
-**Local OCR research for analog FPV.**
+## Скачать AeroVision
+
+**[Скачать для Windows x64 · CPU Portable ZIP](https://github.com/wiseakk/AeroVision/releases/download/v0.8.0/AeroVision-0.8-Windows-x64-CPU-Portable.zip)** · [Установщик Windows](https://github.com/wiseakk/AeroVision/releases/download/v0.8.0/AeroVision-0.8-Windows-x64-Setup.exe) · [Установка Linux](#linux) · [Все релизы](https://github.com/wiseakk/AeroVision/releases) · [Документация](docs/WINDOWS.md)
+
+1. Скачайте ZIP для Windows 10 или 11 x64.
+2. Распакуйте его в любую папку.
+3. Откройте **AeroVision.exe**.
+4. Дождитесь открытия Studio в браузере.
+
+Для остановки нажмите **Enter** в окне приложения. Python, отдельная видеокарта и интернет для обработки не требуются. Модели включены. [Контрольные суммы](https://github.com/wiseakk/AeroVision/releases/download/v0.8.0/SHA256SUMS.txt) · [Что проверено](docs/WINDOWS_TESTS.md)
 
 [Read in English](README.en.md) · [Инструкция первого запуска](docs/FPV_FIRST_RUN.md) · [Исследовательские отчёты](#результаты)
 
@@ -10,7 +19,7 @@ AeroVision — локальная лаборатория для исследов
 
 ## Возможности Studio
 
-- **FPV-монитор** показывает локальный AVI или сигнал V4L2, выбранный драйвером режим, интервалы кадров, пропуски и задержку подготовки JPEG. Весов для просмотра не требуется.
+- **FPV-монитор** показывает учебный AVI или сигнал USB через DirectShow на Windows и V4L2 на Linux. Интервалы измеряются по кадрам, аппаратные пропуски показываются только при наличии номеров пакетов. Весов для просмотра не требуется.
 - **Распознавание** обрабатывает изображения и видео, показывает вырезки, причины отказа, контроль формата и согласование последовательных кадров.
 - **Лаборатория** создаёт искусственные сцены и помехи, сравнивает PP-OCRv5 и экспериментальную CNN + BiGRU на одинаковых вырезках и экспортирует JSON.
 - **Исследования** объединяют результаты по зафиксированным выборкам, графики обучения и калибровки, запуск benchmark и CSV/JSON.
@@ -22,7 +31,7 @@ AeroVision — локальная лаборатория для исследов
 
 ```mermaid
 flowchart LR
-    A["V4L2 или локальный файл"] --> B["Источники кадров"]
+    A["DirectShow, V4L2 или локальный файл"] --> B["Источники кадров"]
     B --> C["Тайминги и JPEG-превью"]
     B --> D["YOLOX и Enhance"]
     D --> E["PP-OCRv5 и проверка формата"]
@@ -52,7 +61,13 @@ flowchart LR
 
 Калибровка 0.5 снизила ECE компактной модели на новой выборке незнакомых шрифтов с 35,46% до 10,65%. При охвате 30% на той же выборке доля ошибок составила 20,37% у компактной модели и 9,72% у PP-OCRv5. Перенос калибровки на физический сигнал предстоит измерить. [Сравнение 0.3](docs/OCR_RESEARCH.md) · [Обучение 0.4](docs/OCR_TRAINING.md) · [Калибровка 0.5](docs/OCR_VALIDATION.md) · [Сводка JSON](docs/validation/research-center.json)
 
-## Установка и запуск
+<a id="linux"></a>
+
+## Установка и запуск на Linux
+
+[Linux x64 CPU Portable](https://github.com/wiseakk/AeroVision/releases/download/v0.8.0/AeroVision-0.8-Linux-x64-CPU-Portable.tar.gz) проверен на CachyOS с glibc. Распакуйте tar.gz и выполните `./AeroVision.sh` из папки AeroVision. Для остановки нажмите Enter. Результаты находятся в `~/.local/share/AeroVision/data` или в `$XDG_DATA_HOME/AeroVision/data`.
+
+### Запуск из исходного кода
 
 Проверенная среда — CachyOS / Arch Linux x86‑64, CPython 3.14.10. Базовый вариант работает на CPU. Для CUDA нужен подходящий драйвер NVIDIA. Физический FPV-приёмник и учётная запись не требуются. Модели загружаются отдельно и сверяются по SHA-256.
 
@@ -63,7 +78,7 @@ cd AeroVision
 ./scripts/run.sh
 ```
 
-Откройте `http://127.0.0.1:8765`. Для установки CUDA используйте `./scripts/install.sh --cuda`. Для мониторинга без весов доступно `./scripts/install.sh --without-models`. Экспериментальный ONNX можно восстановить из локального архива или собрать по инструкции 0.4. [Первый аппаратный запуск и архивирование](docs/FPV_FIRST_RUN.md)
+Откройте `http://127.0.0.1:8765`. Для установки CUDA используйте `./scripts/install.sh --cuda`. Для мониторинга без весов доступно `./scripts/install.sh --without-models`. Для включения экспериментальной модели в новой копии проекта выполните `mkdir -p exports/ocr-training && cp -n packaging/windows/ocr/compact-ocr.* exports/ocr-training/`. [Первый аппаратный запуск и архивирование](docs/FPV_FIRST_RUN.md)
 
 ## Контролируемые испытания и статус
 
