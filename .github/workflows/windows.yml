@@ -1,0 +1,85 @@
+name: Windows CPU Portable
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: read
+jobs:
+  portable:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: '1'
+      PYTHONIOENCODING: utf-8
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.10'
+          architecture: x64
+      - name: Install locked CPU wheels
+        run: |
+          python -m pip install --only-binary=:all: --require-hashes -r requirements/windows.txt
+          if ($LASTEXITCODE) { exit 1 }
+          python -m pip check
+      - name: Fetch and verify public models
+        shell: bash
+        run: |
+          ./scripts/fetch_models.sh
+          mkdir -p exports/ocr-training
+          cp packaging/windows/ocr/compact-ocr.* exports/ocr-training/
+      - name: Unit tests and CPU inference
+        run: |
+          python -m unittest discover -s tests -v 2>&1 | Tee-Object windows-tests.log
+          exit $LASTEXITCODE
+      - name: Build standalone x64 executable and zip
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
+          python -m scripts.windows_build
+      - name: Test extracted ZIP without external networking or system Python on PATH
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'Учебный стенд'
+          python -m zipfile -e dist/AeroVision-0.8-Windows-x64-CPU-Portable.zip "$root"
+          if ($LASTEXITCODE) { exit 1 }
+          $app = Join-Path $root 'AeroVision'
+          $rule = New-NetFirewallRule -DisplayName 'AeroVision offline test' -Direction Outbound -Action Block -Program "$app\AeroVision.exe" -RemoteAddress '0.0.0.0-126.255.255.255','128.0.0.0-255.255.255.255','::2-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff'
+          try {
+            python -m scripts.windows_smoke "$app" 2>&1 | Tee-Object windows-smoke.log
+            if ($LASTEXITCODE) { throw 'Portable smoke failed' }
+          } finally {
+            $rule | Remove-NetFirewallRule
+          }
+      - name: Compile, install, test and uninstall Setup
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging/windows/setup.iss
+          if ($LASTEXITCODE) { exit 1 }
+          $app = Join-Path $env:RUNNER_TEMP 'Установка AeroVision'
+          $setup = Start-Process dist/AeroVision-0.8-Windows-x64-Setup.exe -ArgumentList "/VERYSILENT /NORESTART /DIR=`"$app`"" -Wait -PassThru
+          if ($setup.ExitCode) { throw 'Installation failed' }
+          python -m scripts.windows_smoke "$app"
+          if ($LASTEXITCODE) { exit 1 }
+          $uninstall = Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT /NORESTART' -Wait -PassThru
+          if ($uninstall.ExitCode -or (Test-Path "$app\AeroVision.exe")) { throw 'Uninstall failed' }
+          python -m scripts.windows_build --checksums
+          if ($LASTEXITCODE) { exit 1 }
+          Get-Content dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-test-report
+          path: windows-*.log
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Windows-x64-CPU
+          compression-level: 0
+          if-no-files-found: error
+          path: |
+            dist/AeroVision-*.zip
+            dist/AeroVision-*.exe
+            dist/SHA256SUMS.txt
