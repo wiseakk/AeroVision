@@ -67,6 +67,8 @@ flowchart LR
 
 [Linux x64 CPU Portable](https://github.com/wiseakk/AeroVision/releases/download/v0.8.0/AeroVision-0.8-Linux-x64-CPU-Portable.tar.gz) проверен на CachyOS с glibc. Распакуйте tar.gz и выполните `./AeroVision.sh` из папки AeroVision. Для остановки нажмите Enter. Результаты находятся в `~/.local/share/AeroVision/data` или в `$XDG_DATA_HOME/AeroVision/data`.
 
+Если в Linux переменная `BROWSER` задаёт команду, которая ждёт закрытия браузера, запустите `./AeroVision.sh --no-browser` и откройте указанный адрес вручную.
+
 ### Запуск из исходного кода
 
 Проверенная среда — CachyOS / Arch Linux x86‑64, CPython 3.14.10. Базовый вариант работает на CPU. Для CUDA нужен подходящий драйвер NVIDIA. Физический FPV-приёмник и учётная запись не требуются. Модели загружаются отдельно и сверяются по SHA-256.
