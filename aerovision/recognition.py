@@ -143,8 +143,8 @@ def check_fields(layout: str, fields: tuple[OCRField, ...], threshold: float) ->
 
 
 @lru_cache(maxsize=8)
-def read_dictionary(dictionary: Path, revision: tuple[int, ...]):
-    config = yaml.safe_load(dictionary.read_text(encoding="utf-8"))
+def read_dictionary(content: str):
+    config = yaml.safe_load(content)
     post = config["PostProcess"]
     steps = config["PreProcess"]["transform_ops"]
     resize = next(item["RecResizeImg"] for item in steps if "RecResizeImg" in item)
@@ -164,9 +164,8 @@ class PaddleRecognizer:
     def __init__(self, inference: Inference, dictionary: Path):
         self.inference = inference
         try:
-            metadata = dictionary.stat()
-            revision = (metadata.st_dev, metadata.st_ino, metadata.st_size, metadata.st_mtime_ns, metadata.st_ctime_ns)
-            self.shape, self.characters = read_dictionary(dictionary, revision)
+            # Equal-size writes may share a timestamp on Windows. The YAML is only a few KiB.
+            self.shape, self.characters = read_dictionary(dictionary.read_text(encoding="utf-8"))
         except (OSError, KeyError, TypeError, ValueError, StopIteration, yaml.YAMLError) as error:
             raise AeroVisionError("Словарь PaddleOCR недоступен или повреждён. Запустите scripts/fetch_models.sh.") from error
 
