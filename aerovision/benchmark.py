@@ -189,7 +189,7 @@ def run_benchmark(models: Path, options: BenchmarkOptions,
 
 
 def experiment(models: Path, options: BenchmarkOptions, progress=lambda done, total: None) -> dict:
-    with MemorySampler(options.processing.device != "cpu") as memory:
+    with MemorySampler(options.processing.device != "cpu" and "CUDAExecutionProvider" in ort.get_available_providers()) as memory:
         output = run_benchmark(models, options, progress)
     artifacts = {}
     names = (OCR_FILE, OCR_DICTIONARY) if options.processing.detector == "geometry" else (DETECTOR_FILE, OCR_FILE, OCR_DICTIONARY)
@@ -200,7 +200,9 @@ def experiment(models: Path, options: BenchmarkOptions, progress=lambda done, to
         **output, "settings": options.model_dump(), "model_sha256": artifacts,
         "preset": {"width": WIDTH, "height": HEIGHT, "fps": FPS, "name": "Pioneer FPV"},
         "environment": {"python": platform.python_version(), "opencv": cv2.__version__,
-                        "onnxruntime": ort.__version__, "numpy": np.__version__, "platform": platform.platform()},
+                        "onnxruntime": ort.__version__, "numpy": np.__version__, "platform": platform.platform(),
+                        "cpu": platform.processor() or platform.machine(), "logical_cpus": os.cpu_count(),
+                        "providers": ort.get_available_providers()},
         "peak_ram_mib": memory.ram, "peak_vram_mib": memory.vram,
     }
 

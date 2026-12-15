@@ -25,9 +25,8 @@ from . import __version__
 from .capture import decode_image
 from .config import CameraOptions, Device, Options, ROOT, Settings
 from .domain import AeroVisionError, PLATE_PATTERN
-from .fpv import DeviceSource, MonitorSlot, Replay, SCENARIOS
+from .fpv import BACKEND, FORMATS, inventory as camera_inventory, DeviceSource, MonitorSlot, Replay, SCENARIOS
 from .recognition import normalized
-from .v4l2 import FORMATS, v4l2_inventory
 
 
 CALIBRATION = ROOT / "docs/validation/calibration-results.json"
@@ -52,7 +51,7 @@ ARTIFACTS = {
 
 
 class FPVRequest(Options):
-    path: str = Field(pattern=r"^/dev/video[0-9]{1,6}$")
+    path: str = Field(pattern=r"^(?:/dev/video[0-9]{1,6}|dshow-[0-9a-f]{16})$")
     camera: CameraOptions = Field(default_factory=CameraOptions)
 
 
@@ -144,12 +143,12 @@ def router(settings: Settings, slot: MonitorSlot, preview) -> APIRouter:
 
     @api.get("/api/fpv/devices")
     def inventory(details: bool = True):
-        return {"devices": v4l2_inventory(modes=details), "decoders": sorted(FORMATS), "scenarios": SCENARIOS}
+        return {"backend": BACKEND, "devices": camera_inventory(modes=details), "decoders": sorted(FORMATS), "scenarios": SCENARIOS}
 
     @api.post("/api/fpv/device")
     def live(options: FPVRequest):
         source = DeviceSource(options.path, options.camera)
-        return {"id": slot.start(source.open, "v4l2")}
+        return {"id": slot.start(source.open, BACKEND)}
 
     @api.post("/api/fpv/replay")
     async def playback(request: Request, suffix: str = ".avi",

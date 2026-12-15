@@ -1,0 +1,72 @@
+{
+  "onnx_sha256": "ec13430b6e045ed92012370324b8258a26d7ff36f08dcfaa943ac73ee30a60bb",
+  "checkpoint_sha256": "a76ce5790d282525611bd2f6fb8ddf3be48ae3748ce64d37cd2340e8fe18f424",
+  "bytes": 614451,
+  "architecture": "gru",
+  "opset": 18,
+  "exporter": "legacy_gru",
+  "parameters": 152815,
+  "alphabet": [
+    "",
+    "A",
+    "B",
+    "E",
+    "K",
+    "M",
+    "H",
+    "O",
+    "P",
+    "C",
+    "T",
+    "Y",
+    "X",
+    "0",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9"
+  ],
+  "shape": [
+    1,
+    40,
+    192
+  ],
+  "verification": {
+    "split": "val",
+    "manifest_sha256": "c76b27d94a13e5873d9ce34217a520038bfffcf879baa773a8280ee58f3a4583",
+    "samples": 960,
+    "max_abs_logit_difference": 5.812942981719971e-05,
+    "decisions_equal": 960
+  },
+  "signature": {
+    "stage": "full",
+    "architecture": "gru",
+    "protocol_sha256": "aca60c205a467a998be30ef3ebbe93c927c90b59bf3a778072ed6034e0d8b6d8",
+    "manifests": {
+      "train": "446a3213cdc9d605f930d8520ac5dbba61809159f4893dc57c8fdaa85ba1c7df",
+      "val": "c76b27d94a13e5873d9ce34217a520038bfffcf879baa773a8280ee58f3a4583"
+    },
+    "configuration": {
+      "seed": 46052,
+      "epochs": 64,
+      "batch_size": 128,
+      "learning_rate": 0.002,
+      "weight_decay": 0.0001
+    }
+  },
+  "selected_epoch": 51,
+  "training_environment": {
+    "torch": "2.15.0+cu132",
+    "cuda": "13.2",
+    "cudnn": 92600,
+    "gpu": "NVIDIA GeForce RTX 4070",
+    "device": "cuda",
+    "amp": "bf16",
+    "parameters": 152815
+  }
+}

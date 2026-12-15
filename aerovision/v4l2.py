@@ -1,7 +1,6 @@
 """V4L2 UAPI для диагностики и одноплоскостного MMAP-захвата на Linux x86-64."""
 
 from contextlib import contextmanager, ExitStack, suppress
-from dataclasses import dataclass
 import errno
 import fcntl
 from fractions import Fraction
@@ -17,8 +16,9 @@ from time import monotonic
 import cv2
 import numpy as np
 
-from .capture import CAPABILITY, DEVICE_CAPS, MEMORY_TO_MEMORY, STREAMING, VIDEO_CAPTURE, VIDEO_CAPTURE_MPLANE, VIDIOC_QUERYCAP
-from .capture import reserve_camera, usb_id
+from .linux_camera import CAPABILITY, DEVICE_CAPS, MEMORY_TO_MEMORY, STREAMING, VIDEO_CAPTURE, VIDEO_CAPTURE_MPLANE, VIDIOC_QUERYCAP
+from .capture import Packet, reserve_camera
+from .linux_camera import usb_id
 from .config import CameraOptions
 from .domain import AeroVisionError, Frame
 
@@ -31,13 +31,6 @@ FORMATS = frozenset(DECODERS) | COMPRESSED
 SINGLE, MULTI = 1, 9
 BUFFER_SIZE = 88
 ERROR_FLAG = 0x0040
-
-
-@dataclass(frozen=True)
-class Packet:
-    image: Frame | None
-    received: float
-    sequence: int | None
 
 
 def ioctl(fd: int, number: int, data: bytearray, direction=3) -> bytearray:
@@ -279,3 +272,37 @@ class KernelSource:
         if stop.is_set():
             return None
         raise AeroVisionError("Нет кадров V4L2 более двух секунд. Проверяю соединение.")
+
+
+class DeviceSource:
+    def __init__(self, path: str, camera: CameraOptions):
+        candidates = v4l2_inventory(modes=False)
+        device = next((row for row in candidates if row["path"] == path), None)
+        if device is None:
+            raise AeroVisionError("Приёмник отсутствует. Подключите USB-устройство и обновите список.")
+        if device["error"]:
+            raise AeroVisionError(device["error"])
+        if not device["streamable"]:
+            raise AeroVisionError("Выбранный интерфейс не поддерживает потоковый видеозахват в мониторе.")
+        if camera.fourcc not in FORMATS:
+            raise AeroVisionError("Формат недоступен для предпросмотра в мониторе.")
+        self.path, self.identity, self.camera = path, device["identity"], camera
+        self.bus = device.get("bus")
+        self.attempted = False
+
+    def open(self):
+        if self.attempted and self.identity is None:
+            raise AeroVisionError("Устройство нельзя однозначно определить. Обновите список и запустите сеанс заново.")
+        self.attempted = True
+        candidates = v4l2_inventory(modes=False)
+        path = self.path
+        if self.identity:
+            matching = [row["path"] for row in candidates if row["identity"] == self.identity and row.get("streamable")]
+            if path not in matching:
+                if len(matching) != 1:
+                    original = next((row for row in candidates if row["path"] == path), None)
+                    raise AeroVisionError(original["error"] if original and original["error"]
+                                          else "Выбранный приёмник отсутствует. Ожидаю переподключения.")
+                path = matching[0]
+                self.path = path
+        return KernelSource(Path(path), self.camera, self.identity, self.bus)

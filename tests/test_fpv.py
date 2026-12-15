@@ -8,6 +8,7 @@ import struct
 import tempfile
 from threading import Event
 from time import monotonic
+import sys
 import unittest
 from unittest.mock import patch
 from hashlib import sha256
@@ -22,8 +23,11 @@ from aerovision.config import CameraOptions, Settings
 from aerovision.domain import AeroVisionError
 from aerovision.fpv import DeviceSource, Measurements, MonitorSlot, Replay
 from aerovision.studio import create_app
-from aerovision.v4l2 import KernelSource, META_CAPTURE, Packet, STREAMING, VIDEO_CAPTURE, VIDEO_CAPTURE_MPLANE
-from aerovision.v4l2 import classification, decode_payload, v4l2_inventory
+from aerovision.capture import Packet
+
+if sys.platform == "linux":
+    from aerovision.v4l2 import KernelSource, META_CAPTURE, STREAMING, VIDEO_CAPTURE, VIDEO_CAPTURE_MPLANE
+    from aerovision.v4l2 import classification, decode_payload, v4l2_inventory
 from scripts.archive_research import create, restore, verify
 from scripts.fpv_stability import fixture
 
@@ -57,6 +61,7 @@ class TestSignal(unittest.TestCase):
         self.assertEqual(monitor.snapshot()["sequence_gaps"], 2)
         self.assertIsNone(monitor.snapshot()["fps"])
 
+    @unittest.skipUnless(sys.platform == "linux", "V4L2")
     def test_capture_metadata_and_permission(self):
         self.assertEqual(classification(META_CAPTURE), "metadata")
         self.assertEqual(classification(VIDEO_CAPTURE), "capture")
@@ -68,16 +73,18 @@ class TestSignal(unittest.TestCase):
             self.assertEqual(entry["kind"], "inaccessible")
             self.assertIn("разрешения", entry["error"])
 
+    @unittest.skipUnless(sys.platform == "linux", "V4L2")
     def test_device_reconnect_reidentifies_node_without_switching_camera(self):
         first = {"path": "/dev/video0", "identity": "usb-a", "error": None, "streamable": True}
         second = first | {"path": "/dev/video2"}
         other = first | {"identity": "usb-b"}
-        with patch("aerovision.fpv.v4l2_inventory", side_effect=[[first], [other], [other, second]]):
+        with patch("aerovision.v4l2.v4l2_inventory", side_effect=[[first], [other], [other, second]]):
             adapter = DeviceSource("/dev/video0", CameraOptions())
             with self.assertRaisesRegex(AeroVisionError, "переподключения"):
                 adapter.open()
             self.assertEqual(adapter.open().path, Path("/dev/video2"))
 
+    @unittest.skipUnless(sys.platform == "linux", "V4L2")
     def test_yuyv_stride_and_truncated_buffer(self):
         row = bytes([16, 128, 235, 128, 99, 99])
         image = decode_payload(row * 2, 2, 2, 6, "YUYV")
@@ -87,6 +94,7 @@ class TestSignal(unittest.TestCase):
         self.assertIsNone(decode_payload(row, 2, 2, 6, "YUYV"))
         self.assertIsNone(decode_payload(b"corrupt", 20, 20, 0, "MJPG"))
 
+    @unittest.skipUnless(sys.platform == "linux", "V4L2")
     def test_kernel_source_reports_negotiated_values_and_closes_mmaps(self):
         requests, released = [], []
         raw = bytes([16, 128, 235, 128]) * 32
@@ -139,7 +147,7 @@ class TestFPVRoutes(unittest.TestCase):
             fixture(video)
             app = create_app(Settings(data_dir=root / "data", model_dir=root / "missing", experimental_ocr=root / "missing.onnx"))
             with TestClient(app) as client:
-                self.assertEqual(client.get("/api/settings").json()["version"], "0.7.0")
+                self.assertEqual(client.get("/api/settings").json()["version"], "0.8.0")
                 self.assertIn("devices", client.get("/api/fpv/devices").json())
                 self.assertEqual(client.post("/api/fpv/device", json={"path": "/dev/video999999"}).status_code, 422)
                 self.assertEqual(client.get("/physical-tool/api/session").json()["count"], 0)

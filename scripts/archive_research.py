@@ -6,7 +6,7 @@ import json
 import os
 from pathlib import Path, PurePosixPath
 import shutil
-from tempfile import NamedTemporaryFile, TemporaryDirectory
+from tempfile import TemporaryDirectory
 from zipfile import BadZipFile, ZIP_DEFLATED, ZipFile
 
 
@@ -55,8 +55,8 @@ def create(root: Path, destination: Path) -> dict:
     files = sorted(REQUIRED | {path.relative_to(root).as_posix() for pattern in OPTIONAL
                               for path in root.glob(pattern) if path.is_file()})
     destination.parent.mkdir(parents=True, exist_ok=True)
-    with NamedTemporaryFile(prefix=".ocr-archive-", suffix=".zip", dir=destination.parent) as temp:
-        path = Path(temp.name)
+    with TemporaryDirectory(prefix=".ocr-archive-", dir=destination.parent) as temp:
+        path = Path(temp) / "research.zip"
         with ZipFile(path, "w", compression=ZIP_DEFLATED) as archive:
             entries = {}
             for name in files:

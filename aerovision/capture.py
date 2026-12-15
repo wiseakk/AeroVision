@@ -1,10 +1,7 @@
 from contextlib import contextmanager, ExitStack
 from dataclasses import dataclass
-import fcntl
-import os
+import sys
 from pathlib import Path
-import re
-import struct
 from threading import Lock
 from typing import Iterator
 
@@ -15,69 +12,23 @@ from .config import CameraOptions
 from .domain import AeroVisionError, Frame
 
 
-CAPABILITY = struct.Struct("=16s32s32s6I")
-VIDIOC_QUERYCAP = (2 << 30) | (CAPABILITY.size << 16) | (ord("V") << 8)
-DEVICE_CAPS = 0x80000000
-VIDEO_CAPTURE = 0x00000001
-VIDEO_CAPTURE_MPLANE = 0x00001000
-MEMORY_TO_MEMORY = 0x0000C000
-READWRITE = 0x01000000
-STREAMING = 0x04000000
+if sys.platform == "linux":
+    from .linux_camera import camera_capture, devices, inspect_device
+else:
+    # Live OCR is a Linux-only feature. DirectShow is preview-only.
+    def devices():
+        return []
+
+
 _CAMERA_LOCK = Lock()
 _CAMERAS_IN_USE: set[str] = set()
 
 
 @dataclass(frozen=True)
-class VideoDevice:
-    path: str
-    label: str
-    driver: str
-    bus: str
-    usb_id: str | None
-
-
-def is_capture(capabilities: int, device_caps: int) -> bool:
-    flags = device_caps if capabilities & DEVICE_CAPS else capabilities
-    return bool(flags & (VIDEO_CAPTURE | VIDEO_CAPTURE_MPLANE)
-                and flags & (READWRITE | STREAMING) and not flags & MEMORY_TO_MEMORY)
-
-
-def usb_id(node: Path) -> str | None:
-    device = Path("/sys/class/video4linux") / node.name / "device"
-    if device.exists():
-        for parent in (device.resolve(), *device.resolve().parents):
-            try:
-                vendor = (parent / "idVendor").read_text().strip()
-                product = (parent / "idProduct").read_text().strip()
-                return f"{vendor}:{product}"
-            except OSError:
-                continue
-    return None
-
-
-def inspect_device(node: Path) -> VideoDevice | None:
-    data = bytearray(CAPABILITY.size)
-    try:
-        fd = os.open(node, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
-        try:
-            fcntl.ioctl(fd, VIDIOC_QUERYCAP, data, True)
-        finally:
-            os.close(fd)
-    except OSError:
-        return None
-    driver, card, bus, _, caps, device_caps, *_ = CAPABILITY.unpack(data)
-    if not is_capture(caps, device_caps):
-        return None
-    driver, card, bus = (value.split(b"\0", 1)[0].decode(errors="replace") for value in (driver, card, bus))
-    return VideoDevice(str(node), card, driver, bus, usb_id(node))
-
-
-def devices() -> list[VideoDevice]:
-    result = []
-    for node in sorted(Path("/dev").glob("video*")):
-        if re.fullmatch(r"video[0-9]+", node.name) and (device := inspect_device(node)):
-            result.append(device)
-    return sorted(result, key=lambda device: (device.usb_id is None, int(device.path[10:])))
+class Packet:
+    image: Frame | None
+    received: float
+    sequence: int | None
 
 
 def decode_image(path: Path) -> Frame:
@@ -117,11 +68,13 @@ def file_capture(path: Path) -> cv2.VideoCapture:
 def open_video(path: Path, camera: CameraOptions | None = None) -> Iterator[cv2.VideoCapture]:
     with ExitStack() as cleanup:
         if camera:
+            if sys.platform != "linux":
+                raise AeroVisionError("USB-предпросмотр доступен в FPV-мониторе.")
             device = inspect_device(path)
             if device is None:
                 raise AeroVisionError("Интерфейс видеозахвата V4L2 недоступен. Проверьте подключение и права доступа.")
             cleanup.enter_context(reserve_camera(path, device.bus))
-        capture = cv2.VideoCapture(str(path), cv2.CAP_V4L2) if camera else file_capture(path)
+        capture = camera_capture(path) if camera else file_capture(path)
         cleanup.callback(capture.release)
         if not capture.isOpened():
             if camera:

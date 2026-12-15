@@ -6,6 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event, Thread
 from time import monotonic
+import sys
 import unittest
 from unittest.mock import Mock, patch
 
@@ -14,16 +15,21 @@ import cv2
 import numpy as np
 from fastapi.testclient import TestClient
 
-from aerovision.capture import VideoDevice, open_video, reserve_camera
+from aerovision.capture import open_video, reserve_camera
 from aerovision.config import CameraOptions, Settings
 from aerovision.domain import AeroVisionError
 from aerovision.fpv import MonitorSlot
 from aerovision.studio import VideoStream, create_app
-from aerovision.v4l2 import KernelSource, Packet
+from aerovision.capture import Packet
+
+if sys.platform == "linux":
+    from aerovision.linux_camera import VideoDevice
+    from aerovision.v4l2 import KernelSource
 from research.ocr_validation.physical import create_app as physical_app
 
 
 class CaptureOwnershipTests(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "linux", "V4L2")
     def test_same_bus_cannot_open_in_both_backends_and_release_unlocks(self):
         old = Path("/dev/video0")
         new = Path("/dev/video3")
@@ -49,6 +55,7 @@ class CaptureOwnershipTests(unittest.TestCase):
                 pass
             self.assertEqual(capture.release.call_count, 2)
 
+    @unittest.skipUnless(sys.platform == "linux", "V4L2")
     def test_failed_open_releases_studio_reservation(self):
         path = Path("/dev/video0")
         bus = "usb-audit"
@@ -60,6 +67,7 @@ class CaptureOwnershipTests(unittest.TestCase):
         with reserve_camera(path, bus):
             pass
 
+    @unittest.skipUnless(sys.platform == "linux", "V4L2")
     def test_busy_http_error_precedes_model_loading(self):
         camera = Path("/dev/video101")
         bus = "usb-busy-test"
@@ -72,6 +80,7 @@ class CaptureOwnershipTests(unittest.TestCase):
             self.assertEqual(report["type"], "error")
             self.assertIn("занято другим сеансом Studio", report["message"])
 
+    @unittest.skipUnless(sys.platform == "linux", "V4L2")
     def test_native_read_distinguishes_timeout_stop_and_unplug(self):
         source = KernelSource(Path("/dev/video0"), CameraOptions(), None)
         source.poller = Mock()

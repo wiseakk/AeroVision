@@ -1,0 +1,3 @@
+packaging/windows/ocr/*.onnx binary
+*.json text eol=lf
+*.csv text eol=lf

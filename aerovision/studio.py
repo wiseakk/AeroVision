@@ -33,7 +33,7 @@ from .capture import decode_image, devices, open_video, read_frames
 from .config import CameraOptions, BenchmarkOptions, Options, ProcessingOptions, Settings, SimulationOptions
 from .domain import AeroVisionError, Frame, TO_CYRILLIC
 from .fusion import Fusion
-from .fpv import MonitorSlot
+from .fpv import BACKEND, MonitorSlot
 from .pipeline import DETECTOR_FILE, OCR_DICTIONARY, OCR_FILE, Pipeline, Result
 from .simulator import FPS, HEIGHT, WIDTH, sequence, write_fixture
 from .storage import Storage
@@ -265,7 +265,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/settings")
     def current_settings():
         return {
-            "version": __version__, "processing": settings.processing, "camera": settings.camera,
+            "version": __version__, "capture_backend": BACKEND, "processing": settings.processing, "camera": settings.camera,
             "simulator": SimulationOptions(), "benchmark": BenchmarkOptions(),
             "max_upload_mib": settings.max_upload_mib,
             "preset": {"name": "Pioneer FPV", "width": WIDTH, "height": HEIGHT, "fps": FPS},
@@ -314,6 +314,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/api/camera/{number}")
     def camera_stream(number: int, camera: CameraOptions, processing: ProcessingOptions):
+        if BACKEND != "v4l2":
+            return {"type": "error", "message": "Для USB-предпросмотра откройте FPV-монитор."}
         if not 0 <= number <= 9999:
             raise HTTPException(422, "Недопустимый номер интерфейса.")
         path = Path(f"/dev/video{number}")

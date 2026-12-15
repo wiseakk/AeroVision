@@ -718,6 +718,11 @@ async function init() {
   showSection();
   try {
     defaults = await (await request("/api/settings")).json();
+    if (defaults.capture_backend === "dshow") {
+      $("source-kind").querySelector('[value="camera"]').remove();
+      $("camera-fps").closest("article").hidden = true;
+      $("fpv-input").options[0].textContent = "USB · DirectShow";
+    }
     $("sidebar-version").textContent = defaults.version;
     settings = {camera: clone(defaults.camera), processing: clone(defaults.processing)};
     try {

@@ -4,6 +4,7 @@ import base64
 from collections import deque
 from contextlib import contextmanager
 import math
+import sys
 from pathlib import Path
 from statistics import mean, pstdev
 from threading import Condition, Event, Lock, Thread
@@ -14,10 +15,17 @@ from uuid import uuid4
 import cv2
 import numpy as np
 
-from .capture import file_capture
+from .capture import Packet, file_capture
 from .config import CameraOptions
 from .domain import AeroVisionError
-from .v4l2 import FORMATS, KernelSource, Packet, kernel_error, v4l2_inventory
+
+if sys.platform == "linux":
+    from .v4l2 import DeviceSource, FORMATS, kernel_error, v4l2_inventory as inventory
+    BACKEND = "v4l2"
+else:
+    from .directshow import DeviceSource, FORMATS, inventory
+    BACKEND = "dshow"
+
 
 
 SCENARIOS = ("normal", "jitter", "drops", "freeze", "corrupt", "disconnect", "blackout", "mixed")
@@ -99,40 +107,6 @@ class Replay:
                 self.last = image
             return Packet(image, monotonic(), self.sequence)
         return None
-
-
-class DeviceSource:
-    def __init__(self, path: str, camera: CameraOptions):
-        candidates = v4l2_inventory(modes=False)
-        device = next((row for row in candidates if row["path"] == path), None)
-        if device is None:
-            raise AeroVisionError("Приёмник отсутствует. Подключите USB-устройство и обновите список.")
-        if device["error"]:
-            raise AeroVisionError(device["error"])
-        if not device["streamable"]:
-            raise AeroVisionError("Выбранный интерфейс не поддерживает потоковый видеозахват в мониторе.")
-        if camera.fourcc not in FORMATS:
-            raise AeroVisionError("Формат недоступен для предпросмотра в мониторе.")
-        self.path, self.identity, self.camera = path, device["identity"], camera
-        self.bus = device.get("bus")
-        self.attempted = False
-
-    def open(self):
-        if self.attempted and self.identity is None:
-            raise AeroVisionError("Устройство нельзя однозначно определить. Обновите список и запустите сеанс заново.")
-        self.attempted = True
-        candidates = v4l2_inventory(modes=False)
-        path = self.path
-        if self.identity:
-            matching = [row["path"] for row in candidates if row["identity"] == self.identity and row.get("streamable")]
-            if path not in matching:
-                if len(matching) != 1:
-                    original = next((row for row in candidates if row["path"] == path), None)
-                    raise AeroVisionError(original["error"] if original and original["error"]
-                                          else "Выбранный приёмник отсутствует. Ожидаю переподключения.")
-                path = matching[0]
-                self.path = path
-        return KernelSource(Path(path), self.camera, self.identity, self.bus)
 
 
 class Measurements:
@@ -287,7 +261,7 @@ class Monitor:
                 except InterruptedError as error:
                     message = str(error)
                 except (AeroVisionError, OSError, cv2.error, ValueError) as error:
-                    message = kernel_error(error) if isinstance(error, OSError) else str(error)
+                    message = kernel_error(error) if BACKEND == "v4l2" and isinstance(error, OSError) else str(error)
                     if self.kind == "replay":
                         self.publish("error", message, clear=True)
                         return

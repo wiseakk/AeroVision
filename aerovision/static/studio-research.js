@@ -84,7 +84,7 @@
       if (mode.width_range) return mode.width_range.slice(0, 2).join("–") + " × " + mode.height_range.slice(0, 2).join("–");
       const rates = mode.rates.map(rate => number(rate.fps, Number.isInteger(rate.fps) ? 0 : 2));
       if (mode.fps_range) rates.push(mode.fps_range.map(fps => number(fps, 1)).join("–"));
-      return mode.width + " × " + mode.height + (rates.length ? " · " + rates.join(", ") + " FPS" : "");
+      return mode.width && mode.height && mode.width + " × " + mode.height + (rates.length ? " · " + rates.join(", ") + " FPS" : "");
     });
     return format.format + (format.description ? " " + format.description : "") + (sizes.length ? " · " + sizes.join("; ") : "")
       + (format.supported ? "" : " · предпросмотр недоступен");
@@ -92,18 +92,18 @@
 
   async function scan() {
     $("fpv-scan").disabled = true;
-    if (!active && usbMode()) status("fpv-status", "Проверяю V4L2…");
+    if (!active && usbMode()) status("fpv-status", "Ищу видеоустройства…");
     try {
       const info = await (await request("/api/fpv/devices")).json();
       deviceList = info.devices;
       decoders = info.decoders;
       const usable = deviceList.filter(item => item.streamable && !item.error);
       const previous = $("fpv-device").value;
-      $("fpv-device").replaceChildren(...usable.map(item => new Option(item.path + " · " + item.label, item.path)));
+      $("fpv-device").replaceChildren(...usable.map(item => new Option((item.usb_id || item.path) + " · " + item.label, item.path)));
       if (usable.some(item => item.path === previous)) $("fpv-device").value = previous;
       const listed = deviceList.map(item => {
         const row = document.createElement("li");
-        row.textContent = [item.path, item.label, item.usb_id, names[item.kind], item.error].filter(Boolean).join(" · ");
+        row.textContent = [item.backend || item.path, item.label, item.usb_id, names[item.kind], item.error].filter(Boolean).join(" · ");
         if (item.formats.length) {
           const formats = document.createElement("ul");
           for (const format of item.formats) {
@@ -117,14 +117,15 @@
       });
       if (!listed.length) {
         const row = document.createElement("li");
-        row.textContent = "Устройства /dev/video* отсутствуют.";
+        row.textContent = "Видеоустройства отсутствуют.";
         listed.push(row);
       }
       $("fpv-inventory").replaceChildren(...listed);
       updateModes();
       if (!active && usbMode()) {
         const error = deviceList.find(item => item.error)?.error;
-        status("fpv-status", usable.length ? "Выберите режим захвата." :
+        status("fpv-status", usable.length ? (info.backend === "dshow"
+          ? "Параметры запрашиваются у DirectShow. Доступность зависит от драйвера." : "Выберите режим захвата.") :
           error || "Приёмник отсутствует. Для проверки выберите учебный видеофайл.", !!error);
       }
     } catch (error) {
@@ -161,7 +162,7 @@
     const isReplay = packet.kind === "replay";
     status("fpv-status", (isReplay ? "Учебное воспроизведение · " : "") + packet.message,
       packet.state === "error" || packet.state === "waiting");
-    value("fpv-actual", mode ? [mode.path, mode.format, mode.width + " × " + mode.height,
+    value("fpv-actual", mode ? [mode.path, mode.format, mode.width && mode.height && mode.width + " × " + mode.height,
       mode.fps != null && number(mode.fps, Number.isInteger(mode.fps) ? 0 : 2) + " FPS"].filter(Boolean).join(" · ") : "Режим —");
     for (const [id, data, digits] of [["received-fps", progress.fps, 1], ["jitter", progress.interval_std_ms, 2],
       ["packets", progress.received, 0], ["gaps", progress.sequence_gaps, 0], ["invalid", progress.invalid, 0],

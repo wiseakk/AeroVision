@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import sys
 import unittest
 from unittest.mock import patch
 import zipfile
@@ -9,7 +10,8 @@ import cv2
 import numpy as np
 
 from aerovision.benchmark import Scores, edit_distance
-from aerovision.capture import (DEVICE_CAPS, MEMORY_TO_MEMORY, STREAMING, VIDEO_CAPTURE,
+if sys.platform == "linux":
+    from aerovision.linux_camera import (DEVICE_CAPS, MEMORY_TO_MEMORY, STREAMING, VIDEO_CAPTURE,
                                 VIDEO_CAPTURE_MPLANE, is_capture)
 from aerovision.config import EnhanceOptions, SimulationOptions
 from aerovision.domain import Detection, Observation, PLATE_PATTERN, Reading, intersection_over_union
@@ -111,6 +113,7 @@ class Algorithms(unittest.TestCase):
         self.assertEqual((row["wrong"], row["rejected"], row["false_reads"]), (1, 1, 1))
         self.assertEqual((row["precision"], row["recall"], row["cer"], row["fps"]), (.5, .5, 9/16, 40))
 
+    @unittest.skipUnless(sys.platform == "linux", "V4L2")
     def test_querycap_uses_device_caps(self):
         aggregate = DEVICE_CAPS | VIDEO_CAPTURE | STREAMING
         self.assertFalse(is_capture(aggregate, 0x00800000 | STREAMING))
