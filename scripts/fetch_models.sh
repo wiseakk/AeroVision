@@ -9,10 +9,12 @@ staging="$(mktemp -d "$target/.fetch.XXXXXXXX")"
 trap 'rm -rf -- "$staging"' EXIT
 
 # macOS ships shasum; neither hashes nor their verification need Homebrew.
-if command -v sha256sum >/dev/null; then
-    checksum=(sha256sum -c)
+if [[ "$OSTYPE" == darwin* ]]; then
+    checksum=(/usr/bin/shasum -a 256 -c -)
+elif command -v sha256sum >/dev/null; then
+    checksum=(sha256sum -c -)
 elif command -v shasum >/dev/null; then
-    checksum=(shasum -a 256 -c)
+    checksum=(shasum -a 256 -c -)
 else
     printf '%s\n' 'No SHA-256 checker (sha256sum or shasum).' >&2
     exit 1

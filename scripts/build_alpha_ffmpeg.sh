@@ -19,7 +19,9 @@ work="$(mktemp -d)"
 trap 'rm -rf -- "$work"' EXIT
 cd "$work"
 curl --fail --location --silent --show-error --retry 2 "https://ffmpeg.org/releases/$archive" -o "$archive"
-if command -v sha256sum >/dev/null; then
+if [[ "$host" == Darwin ]]; then
+  printf '%s  %s\n' "$hash" "$archive" | /usr/bin/shasum -a 256 -c -
+elif command -v sha256sum >/dev/null; then
   printf '%s  %s\n' "$hash" "$archive" | sha256sum -c -
 else
   printf '%s  %s\n' "$hash" "$archive" | shasum -a 256 -c -
