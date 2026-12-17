@@ -15,7 +15,7 @@ import cv2
 import numpy as np
 from fastapi.testclient import TestClient
 
-from aerovision.capture import open_video, reserve_camera
+from aerovision.capture import reserve_camera
 from aerovision.config import CameraOptions, Settings
 from aerovision.domain import AeroVisionError
 from aerovision.fpv import MonitorSlot
@@ -23,37 +23,28 @@ from aerovision.studio import VideoStream, create_app
 from aerovision.capture import Packet
 
 if sys.platform == "linux":
-    from aerovision.linux_camera import VideoDevice
     from aerovision.v4l2 import KernelSource
 from research.ocr_validation.physical import create_app as physical_app
 
 
 class CaptureOwnershipTests(unittest.TestCase):
     @unittest.skipUnless(sys.platform == "linux", "V4L2")
-    def test_same_bus_cannot_open_in_both_backends_and_release_unlocks(self):
+    def test_same_bus_cannot_open_via_two_nodes_and_release_unlocks(self):
         old = Path("/dev/video0")
         new = Path("/dev/video3")
         bus = "usb-audit"
-        info = VideoDevice(str(old), "учебный узел", "uvcvideo", bus, None)
-        capture = Mock()
-        capture.isOpened.return_value = True
-        with (patch("aerovision.capture.inspect_device", return_value=info),
-              patch("aerovision.capture.cv2.VideoCapture", return_value=capture) as opencv,
-              patch("aerovision.v4l2.opened") as opened):
-            with open_video(old, CameraOptions()):
+        with patch("aerovision.v4l2.opened", side_effect=OSError(errno.EBUSY, "driver busy")) as opened:
+            with reserve_camera(old, bus):
                 with self.assertRaisesRegex(AeroVisionError, "занято другим сеансом"):
                     with KernelSource(new, CameraOptions(), None, bus):
                         self.fail("Драйвер не должен открываться.")
                 opened.assert_not_called()
-            capture.release.assert_called_once()
+            with self.assertRaises(OSError):
+                with KernelSource(new, CameraOptions(), None, bus):
+                    self.fail("Драйвер должен отказать в открытии.")
+            opened.assert_called_once()
             with reserve_camera(new, bus):
-                with self.assertRaisesRegex(AeroVisionError, "занято другим сеансом"):
-                    with open_video(old, CameraOptions()):
-                        self.fail("OpenCV не должен открываться.")
-                opencv.assert_called_once()
-            with open_video(old, CameraOptions()):
                 pass
-            self.assertEqual(capture.release.call_count, 2)
 
     @unittest.skipUnless(sys.platform == "linux", "V4L2")
     def test_failed_open_releases_studio_reservation(self):
@@ -71,9 +62,9 @@ class CaptureOwnershipTests(unittest.TestCase):
     def test_busy_http_error_precedes_model_loading(self):
         camera = Path("/dev/video101")
         bus = "usb-busy-test"
-        info = VideoDevice(str(camera), "тест", "uvcvideo", bus, None)
+        info = {"path": str(camera), "error": None, "streamable": True, "identity": None, "bus": bus}
         with (TemporaryDirectory() as directory,
-              patch("aerovision.capture.inspect_device", return_value=info),
+              patch("aerovision.v4l2.v4l2_inventory", return_value=[info]),
               TestClient(create_app(Settings(data_dir=Path(directory), model_dir=Path(directory) / "missing"))) as client):
             with reserve_camera(camera, bus):
                 report = client.post("/api/camera/101", json={"camera": {}, "processing": {}}).json()

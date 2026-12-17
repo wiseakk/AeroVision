@@ -27,8 +27,9 @@ def check_studio(client):
     assert "AeroVision Studio" in request("GET", "/").text
     for name in ("studio.js", "studio-research.js", "studio-center.js", "studio.css"):
         assert request("GET", "/static/" + name).content
-    if sys.platform == "win32":
-        assert request("GET", "/api/fpv/devices").json()["backend"] == "dshow"
+    if sys.platform == "win32" and os.environ.get("AEROVISION_ALPHA_FFMPEG") == "1":
+        assert info["capture_backend"] == "dshow"
+        assert info["capabilities"]["live_preview"] and info["capabilities"]["live_recognition"]
     library = request("GET", "/api/research/library").json()
     assert all(item["present"] for item in library["artifacts"] + library["models"])
     assert request("GET", "/research-artifacts/research-data").json()["groups"]

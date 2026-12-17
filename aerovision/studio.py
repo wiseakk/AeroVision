@@ -30,11 +30,11 @@ from research.ocr_validation.physical import create_app as create_physical_app
 from . import __version__
 from .benchmark import experiment, to_csv
 from .capabilities import studio_capabilities
-from .capture import decode_image, devices, open_video, read_frames
+from .capture import decode_image, open_video, read_frames
 from .config import CameraOptions, BenchmarkOptions, Options, ProcessingOptions, Settings, SimulationOptions
 from .domain import AeroVisionError, Frame, TO_CYRILLIC
 from .fusion import Fusion
-from .fpv import MonitorSlot
+from .fpv import MonitorSlot, camera_inventory, camera_source
 from .pipeline import DETECTOR_FILE, OCR_DICTIONARY, OCR_FILE, Pipeline, Result
 from .simulator import FPS, HEIGHT, WIDTH, sequence, write_fixture
 from .storage import Storage
@@ -114,14 +114,14 @@ def result_payload(pipeline: Pipeline, result: Result, *, fusion: Fusion | None 
 
 
 def stream_frames(settings: Settings, source: Path, processing: ProcessingOptions,
-                  camera: CameraOptions | None, *, allow_type1a: bool = False):
+                  *, allow_type1a: bool = False):
     try:
-        with open_video(source, camera) as capture:
+        with open_video(source) as capture:
             pipeline = Pipeline(settings.model_dir, processing)
             fusion = Fusion() if processing.fusion else None
             rate = capture.get(cv2.CAP_PROP_FPS)
             started = perf_counter()
-            for index, pts, frame in read_frames(capture, live=camera is not None):
+            for index, pts, frame in read_frames(capture):
                 result = pipeline.process(frame, preview=True, allow_type1a=allow_type1a)
                 payload = result_payload(pipeline, result, fusion=fusion, index=index)
                 payload.update(pts_ms=pts if pts is not None and math.isfinite(pts) else None, fps=(index+1) / (perf_counter()-started),
@@ -247,7 +247,32 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     app.mount("/physical-tool", create_physical_app(settings.data_dir / "physical-trials", pending))
-    app.include_router(additions_router(settings, fpv, preview_image, capabilities))
+    def live_processor(processing):
+        pipeline = None
+
+        def build():
+            nonlocal pipeline
+            if pipeline is None:
+                pipeline = Pipeline(settings.model_dir, processing)
+            fusion = Fusion() if processing.fusion else None
+            processed = 0
+            started = perf_counter()
+
+            def analyze(image, index):
+                nonlocal processed
+
+                result = pipeline.process(image, preview=True, allow_type1a=True)
+                payload = result_payload(pipeline, result, fusion=fusion, index=processed)
+                processed += 1
+                payload.update(index=index, pts_ms=None, fps=processed / max(perf_counter()-started, .001),
+                               source_fps=None)
+                return payload
+
+            return analyze
+
+        return build
+
+    app.include_router(additions_router(settings, fpv, preview_image, capabilities, live_processor))
 
     @app.exception_handler(AeroVisionError)
     def app_error(request: Request, error: AeroVisionError):
@@ -282,7 +307,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/devices")
     def list_devices():
-        return devices() if capabilities.live_recognition else []
+        return camera_inventory(capabilities.capture_backend, modes=False) if capabilities.live_recognition else []
 
     @app.post("/api/process/{kind}")
     async def process_upload(kind: Literal["image", "video"], request: Request,
@@ -299,7 +324,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             await store_upload(request, path, settings.max_upload_mib * 1024**2)
             if kind == "video":
-                iterator = stream_frames(settings, path, processing, None, allow_type1a=True)
+                iterator = stream_frames(settings, path, processing, allow_type1a=True)
                 response = VideoStream(iterator, temporary)
                 handed_off = True
                 return response
@@ -315,21 +340,45 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if not handed_off:
                 temporary.cleanup()
 
-    if capabilities.live_recognition:
-        @app.post("/api/camera/{number}")
-        def camera_stream(number: int, camera: CameraOptions, processing: ProcessingOptions):
-            if not 0 <= number <= 9999:
-                raise HTTPException(422, "Недопустимый номер интерфейса.")
-            path = Path(f"/dev/video{number}")
-            iterator = stream_frames(settings, path, processing, camera)
-            return VideoStream(iterator)
-    else:
-        @app.post("/api/camera/{number}")
-        def unsupported_camera(number: int):
-            if capabilities.live_preview:
-                return {"type": "error", "message": "Для USB-предпросмотра откройте FPV-монитор."}
-            message = "Камера на этой платформе недоступна. Выберите локальный файл."
-            return JSONResponse({"type": "error", "message": message, "detail": message}, status_code=501)
+    # Compatibility for the Alpha 1 Linux NDJSON route. Both entry points
+    # now reserve the same slot and use the exact same packet source.
+    @app.post("/api/camera/{number}")
+    def camera_stream(number: int, camera: CameraOptions | None = None,
+                      processing: ProcessingOptions | None = None):
+        if capabilities.capture_backend != "v4l2" or not capabilities.live_recognition:
+            return JSONResponse({"type": "error", "message": "Для камеры используйте сеанс Studio."}, status_code=501)
+        if not 0 <= number <= 9999 or camera is None or processing is None:
+            raise HTTPException(422, "Недопустимый номер или параметры камеры.")
+        try:
+            fpv.ensure_available()
+            source = camera_source("v4l2", f"/dev/video{number}", camera)
+            identity = fpv.start(source.open, "v4l2", processor=live_processor(processing))
+        except AeroVisionError as error:
+            return JSONResponse({"type": "error", "message": str(error)})
+
+        monitor = fpv.get(identity)
+
+        def items():
+            version, last = -1, 0
+            try:
+                while True:
+                    data = monitor.view(version, 2**53, recognition_after=last)
+                    version = data["version"]
+                    if data["state"] in ("error", "waiting") or data["recognition_error"]:
+                        yield {"type": "error", "message": data["recognition_error"] or data["message"]}
+                        return
+                    if data["state"] == "ended":
+                        yield {"type": "end"}
+                        return
+                    if item := data["recognition"]:
+                        last = item["index"]
+                        yield item
+            finally:
+                fpv.close(identity)
+
+        response = VideoStream(items())
+        response.headers["Cache-Control"] = "no-store"
+        return response
 
     @app.post("/api/sample")
     def sample_frame(processing: ProcessingOptions, diagnostics: bool = False):

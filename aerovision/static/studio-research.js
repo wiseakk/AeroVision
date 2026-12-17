@@ -124,8 +124,8 @@
       updateModes();
       if (!active && usbMode()) {
         const error = deviceList.find(item => item.error)?.error;
-        status("fpv-status", usable.length ? (info.backend === "dshow"
-          ? "Параметры запрашиваются у DirectShow. Доступность зависит от драйвера." : "Выберите режим захвата.") :
+        status("fpv-status", usable.length ? (info.backend !== "v4l2"
+          ? "Начните с режима AUTO. Ручные параметры зависят от драйвера." : "Выберите режим захвата.") :
           error || "Приёмник отсутствует. Для проверки выберите учебный видеофайл.", !!error);
       }
     } catch (error) {
@@ -163,7 +163,7 @@
     status("fpv-status", (isReplay ? "Учебное воспроизведение · " : "") + packet.message,
       packet.state === "error" || packet.state === "waiting");
     value("fpv-actual", mode ? [mode.path, mode.format, mode.width && mode.height && mode.width + " × " + mode.height,
-      mode.fps != null && number(mode.fps, Number.isInteger(mode.fps) ? 0 : 2) + " FPS"].filter(Boolean).join(" · ") : "Режим —");
+      mode.output_width && "кадр " + mode.output_width + " × " + mode.output_height, mode.fps != null && number(mode.fps, Number.isInteger(mode.fps) ? 0 : 2) + " FPS"].filter(Boolean).join(" · ") : "Режим —");
     for (const [id, data, digits] of [["received-fps", progress.fps, 1], ["jitter", progress.interval_std_ms, 2],
       ["packets", progress.received, 0], ["gaps", progress.sequence_gaps, 0], ["invalid", progress.invalid, 0],
       ["period", progress.interval_mean_ms, 2]]) value("fpv-" + id, number(data, digits));

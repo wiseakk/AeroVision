@@ -10,7 +10,7 @@ from time import perf_counter
 from typing import Annotated, Literal
 
 import anyio
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import Field
 from starlette.requests import ClientDisconnect
@@ -24,9 +24,9 @@ from research.ocr_validation.calibrate import sigmoid
 from . import __version__
 from .capabilities import StudioCapabilities
 from .capture import decode_image
-from .config import CameraOptions, Device, Options, ROOT, Settings
+from .config import CameraOptions, ProcessingOptions, Device, Options, ROOT, Settings
 from .domain import AeroVisionError, PLATE_PATTERN
-from .fpv import FORMATS, inventory as camera_inventory, DeviceSource, MonitorSlot, Replay, SCENARIOS
+from .fpv import camera_formats, camera_inventory, camera_source, MonitorSlot, Replay, SCENARIOS
 from .recognition import normalized
 
 
@@ -52,8 +52,9 @@ ARTIFACTS = {
 
 
 class FPVRequest(Options):
-    path: str = Field(pattern=r"^(?:/dev/video[0-9]{1,6}|dshow-[0-9a-f]{16})$")
+    path: str = Field(pattern=r"^(?:/dev/video[0-9]{1,6}|(?:dshow|avfoundation)-[0-9a-f]{16})$")
     camera: CameraOptions = Field(default_factory=CameraOptions)
+    processing: ProcessingOptions | None = None
 
 
 async def store_upload(request: Request, path: Path, limit: int):
@@ -139,7 +140,7 @@ def compare(settings: Settings, path: Path, expected: str | None, device: Device
             "physical_fpv": "NOT RUN", "image": preview(image)}
 
 
-def router(settings: Settings, slot: MonitorSlot, preview, capabilities: StudioCapabilities) -> APIRouter:
+def router(settings: Settings, slot: MonitorSlot, preview, capabilities: StudioCapabilities, live_processor) -> APIRouter:
     api = APIRouter()
 
     @api.get("/api/fpv/devices")
@@ -147,15 +148,21 @@ def router(settings: Settings, slot: MonitorSlot, preview, capabilities: StudioC
         available = capabilities.live_preview
         return {
             "backend": capabilities.capture_backend, "capabilities": asdict(capabilities),
-            "devices": camera_inventory(modes=details) if available else [],
-            "decoders": sorted(FORMATS) if available else [], "scenarios": SCENARIOS,
+            "devices": camera_inventory(capabilities.capture_backend, modes=details) if available else [],
+            "decoders": sorted(camera_formats(capabilities.capture_backend)) if available else [], "scenarios": SCENARIOS,
         }
 
     if capabilities.live_preview:
         @api.post("/api/fpv/device")
         def live(options: FPVRequest):
-            source = DeviceSource(options.path, options.camera)
-            return {"id": slot.start(source.open, capabilities.capture_backend)}
+            slot.ensure_available()
+            processor = None
+            if options.processing is not None:
+                if not capabilities.live_recognition:
+                    raise HTTPException(501, "Живое распознавание недоступно на этой платформе.")
+                processor = live_processor(options.processing)
+            source = camera_source(capabilities.capture_backend, options.path, options.camera)
+            return {"id": slot.start(source.open, capabilities.capture_backend, processor=processor)}
     else:
         @api.post("/api/fpv/device")
         def unsupported_live():
@@ -178,11 +185,13 @@ def router(settings: Settings, slot: MonitorSlot, preview, capabilities: StudioC
             raise
 
     @api.get("/api/fpv/session/{identity}")
-    def session(identity: str, after: int = -1, frame_after: int = 0):
+    def session(identity: str, response: Response, after: int = -1, frame_after: int = 0,
+                recognition_after: int = 0):
         monitor = slot.get(identity)
         if monitor is None:
             raise HTTPException(404, "Сеанс FPV-монитора завершён.")
-        return monitor.view(after, frame_after)
+        response.headers["Cache-Control"] = "no-store"
+        return monitor.view(after, frame_after, recognition_after=recognition_after)
 
     @api.delete("/api/fpv/session/{identity}")
     def stop(identity: str):

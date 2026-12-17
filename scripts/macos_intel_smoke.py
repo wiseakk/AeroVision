@@ -1,5 +1,6 @@
 """Verify extracted Intel Preview distribution, including offline-only route behavior."""
 
+import os
 import platform
 from pathlib import Path
 import subprocess
@@ -24,9 +25,15 @@ def run_smoke(package: Path):
 
     def check_studio(client):
         defaults = client.get("/api/settings").raise_for_status().json()
+        assert defaults["capabilities"]["file_replay"] and not defaults["capabilities"]["remote_processing"]
+        if os.environ.get("AEROVISION_ALPHA_FFMPEG") == "1":
+            assert defaults["capture_backend"] == "avfoundation"
+            assert defaults["capabilities"]["live_preview"] and defaults["capabilities"]["live_recognition"]
+            # Capture support is advertised; CI deliberately does not open a camera.
+            original(client)
+            return
         assert defaults["capture_backend"] == "files-only"
         assert not defaults["capabilities"]["live_preview"] and not defaults["capabilities"]["live_recognition"]
-        assert defaults["capabilities"]["file_replay"] and not defaults["capabilities"]["remote_processing"]
         assert client.get("/api/devices").raise_for_status().json() == []
         fpv = client.get("/api/fpv/devices").raise_for_status().json()
         assert fpv["backend"] == "files-only" and fpv["devices"] == [] and fpv["scenarios"]
@@ -39,7 +46,7 @@ def run_smoke(package: Path):
         work = Path(folder)
         windows_smoke.run(package, work, repeat=False)
         windows_smoke.run(package, work, repeat=True)
-    print("Intel x86_64 ZIP, offline-only routes, shutdown and restart OK")
+    print("Intel x86_64 ZIP, synthetic replay, shutdown and restart OK; physical capture NOT RUN")
 
 
 if __name__ == "__main__":

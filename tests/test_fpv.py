@@ -21,12 +21,12 @@ from fastapi.testclient import TestClient
 
 from aerovision.config import CameraOptions, Settings
 from aerovision.domain import AeroVisionError
-from aerovision.fpv import DeviceSource, Measurements, MonitorSlot, Replay
+from aerovision.fpv import Measurements, MonitorSlot, Replay
 from aerovision.studio import create_app
 from aerovision.capture import Packet
 
 if sys.platform == "linux":
-    from aerovision.v4l2 import KernelSource, META_CAPTURE, STREAMING, VIDEO_CAPTURE, VIDEO_CAPTURE_MPLANE
+    from aerovision.v4l2 import DeviceSource, KernelSource, META_CAPTURE, STREAMING, VIDEO_CAPTURE, VIDEO_CAPTURE_MPLANE
     from aerovision.v4l2 import classification, decode_payload, v4l2_inventory
 from scripts.archive_research import create, restore, verify
 from scripts.fpv_stability import fixture

@@ -308,12 +308,12 @@ async function refreshDevices() {
   $("scan-devices").disabled = true;
   try {
     const devices = await (await request("/api/devices")).json();
-    select.replaceChildren(...devices.map(item => new Option(
-      item.label + " · " + item.path + (item.usb_id ? " · " + item.usb_id : ""),
-      item.path.replace("/dev/video", "")
+    const usable = devices.filter(item => item.streamable && !item.error);
+    select.replaceChildren(...usable.map(item => new Option(
+      item.label + (item.usb_id ? " · " + item.usb_id : ""), item.path
     )));
-    if (!devices.length) select.append(new Option("Интерфейсы захвата не найдены", ""));
-    if (devices.some(item => item.path === "/dev/video" + previous)) select.value = previous;
+    if (!usable.length) select.append(new Option("Камеры не найдены", ""));
+    if (usable.some(item => item.path === previous)) select.value = previous;
   } catch (error) {
     status("monitor-status", error.message, true);
     select.replaceChildren(new Option("Ошибка обнаружения", ""));
@@ -328,7 +328,7 @@ function updateSource() {
   $("file-field").hidden = kind !== "image" && kind !== "video";
   $("source-file").accept = kind === "image" ? "image/*" : "video/*,.avi,.mkv";
   $("camera-field").hidden = $("scan-devices").hidden = kind !== "camera";
-  $("start-source").textContent = (kind === "video" || kind === "camera") ? "Начать обработку" : "Обработать";
+  $("start-source").textContent = (kind === "video" || kind === "camera") ? "Начать распознавание" : "Распознать";
   if (kind === "camera") refreshDevices();
 }
 
@@ -364,6 +364,62 @@ async function readStream(response, signal) {
   }
 }
 
+function clearCameraPreview(message) {
+  latestFrame = null;
+  $("monitor-original").replaceChildren();
+  $("monitor-enhanced").replaceChildren();
+  makeRows("monitor-readings", [], "Нет текущего кадра", 6);
+  showDiagnostics({observations: []});
+  showSimpleResult([], message);
+}
+
+async function readCamera(path, signal) {
+  let id;
+  let version = -1;
+  let index = 0;
+  let generation = null;
+  let stopped = true;
+  // Do not abort this short POST: if Stop is clicked during startup, read
+  // the session ID and close it explicitly instead of leaving it to expire.
+  const camera = {...settings.camera};
+  const backend = defaults.capabilities.capture_backend;
+  if (backend !== "v4l2") camera.fourcc = "AUTO";
+  try {
+    const reply = await request("/api/fpv/device", post({path, camera, processing: settings.processing}));
+    ({id} = await reply.json());
+    while (!signal.aborted) {
+      const query = new URLSearchParams({after: version, frame_after: Number.MAX_SAFE_INTEGER, recognition_after: index});
+      const packet = await (await request("/api/fpv/session/" + id + "?" + query, {signal, cache: "no-store"})).json();
+      if (signal.aborted) break;
+      version = packet.version;
+      if (packet.recognition_error) throw new Error(packet.recognition_error);
+      if (packet.state === "ended" || packet.state === "error") throw new Error(packet.message);
+      if (generation !== packet.generation || packet.state === "waiting") {
+        generation = packet.generation;
+        clearCameraPreview(packet.state === "waiting" ? "Нет сигнала с камеры." : "Ожидаю кадры с камеры…");
+      }
+      if (packet.recognition) {
+        index = packet.recognition.index;
+        packet.recognition.source_fps = packet.metrics.fps;
+        await showFrame(packet.recognition);
+      }
+      status("monitor-status", packet.state === "streaming" ? "Камера работает." : packet.message);
+    }
+  } catch (error) {
+    if (!signal.aborted) throw error;
+  } finally {
+    if (id) {
+      try {
+        const response = await request("/api/fpv/session/" + id, {method: "DELETE", keepalive: true});
+        stopped = (await response.json()).stopped;
+      } catch {
+        stopped = false;
+      }
+    }
+  }
+  return stopped;
+}
+
 async function startSource(event) {
   event?.preventDefault();
   if (monitoring || !defaults) return;
@@ -382,12 +438,12 @@ async function startSource(event) {
   $("start-source").disabled = $("source-kind").disabled = true;
   $("stop-source").disabled = false;
   $("enhance-status").textContent = settings.processing.enhance.enabled ? "Включён" : "Отключён";
-  $("pick-image").disabled = $("pick-video").disabled = true;
   latestFrame = null;
   $("monitor-original").replaceChildren();
   $("monitor-enhanced").replaceChildren();
   showSimpleResult([], "Обработка…");
   status("monitor-status", "Обработка…");
+  let cameraStopped = true;
   try {
     if (kind === "sample") {
       const query = "?diagnostics=" + (developerMode && $("diagnostic-mode").checked);
@@ -396,8 +452,7 @@ async function startSource(event) {
       await showFrame(frame);
       status("monitor-status", detailedStatus("Учебный кадр обработан.", "Эталон: " + frame.truth + ". " + frame.notes.join(" ")));
     } else if (kind === "camera") {
-      const response = await request("/api/camera/" + camera, post({camera: settings.camera, processing: settings.processing}, signal));
-      await readStream(response, signal);
+      cameraStopped = await readCamera(camera, signal);
     } else {
       const suffix = file.name.lastIndexOf(".") >= 0 ? file.name.slice(file.name.lastIndexOf(".")) : "";
       const query = new URLSearchParams({suffix, options: JSON.stringify(settings.processing),
@@ -416,16 +471,18 @@ async function startSource(event) {
   } catch (error) {
     if (!signal.aborted) {
       status("monitor-status", error.message, true);
-      showSimpleResult([], "Не удалось обработать источник.");
+      if (kind === "camera") clearCameraPreview("Не удалось обработать источник.");
+      else showSimpleResult([], "Не удалось обработать источник.");
     }
   } finally {
     if (signal.aborted) {
-      status("monitor-status", "Обработка остановлена.");
+      const stopped = cameraStopped ? "Обработка остановлена." : "Закрываю захват камеры. Подождите перед новым запуском.";
+      status("monitor-status", stopped);
+      if (kind === "camera") clearCameraPreview(stopped);
       if ($("result-summary").textContent === "Обработка…") showSimpleResult([], "Обработка остановлена.");
     }
     monitoring = null;
     $("start-source").disabled = $("source-kind").disabled = false;
-    $("pick-image").disabled = $("pick-video").disabled = false;
     $("stop-source").disabled = true;
   }
 }
@@ -735,14 +792,6 @@ function bindEvents() {
   window.addEventListener("resize", drawChart);
   $("developer-toggle").addEventListener("click", () => setDeveloperMode(!developerMode));
   $("copy-result").addEventListener("click", copyResult);
-  for (const kind of ["image", "video"]) {
-    $("pick-" + kind).addEventListener("click", () => {
-      $("source-kind").value = kind;
-      $("source-file").value = "";
-      updateSource();
-      $("source-file").click();
-    });
-  }
   $("source-kind").addEventListener("change", () => {
     $("source-file").value = "";
     updateSource();

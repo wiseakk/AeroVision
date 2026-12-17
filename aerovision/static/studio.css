@@ -192,11 +192,9 @@ body[data-studio-mode="simple"] #monitoring .views,
 body[data-studio-mode="simple"] .fpv-layout { grid-template-columns: minmax(0, 1fr); }
 .mode-control { margin-inline-start: auto; font-size: .79rem; white-space: normal; }
 .mode-control[aria-pressed="true"] { border-color: var(--accent); }
-.studio-eyebrow { font-size: .78rem; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; }
-.upload-picks { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: .75rem; margin-bottom: .85rem; }
-.upload-picks .upload-pick { min-height: 72px; display: grid; align-content: center; justify-items: start; text-align: left; gap: .25rem; padding: .8rem 1rem; }
-.upload-pick strong { font-size: 1.15rem; }
-.upload-pick small { color: var(--muted); font-size: .8rem; }
+body[data-studio-mode="simple"] #stop-source:disabled,
+body[data-studio-mode="simple"] #fpv-stop:disabled { display: none; }
+body[data-studio-mode="simple"] .sidebar nav { margin-top: 21px; }
 .result-card { margin-block: 1rem; }
 .result-card header { display: flex; padding: .9rem 1rem; align-items: center; justify-content: space-between; gap: .75rem; border-bottom: 1px solid var(--border); }
 .result-card h2, .result-body p { margin: 0; }
@@ -206,11 +204,12 @@ body[data-studio-mode="simple"] .fpv-layout { grid-template-columns: minmax(0, 1
 #result-numbers li { border: 1px solid var(--border); border-radius: 6px; padding: .35rem .7rem; font: 700 clamp(1.3rem, 3vw, 2rem) monospace; }
 body[data-studio-mode="simple"] .recognition-output {
   display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(225px, .75fr);
+  grid-template-columns: minmax(225px, .75fr) minmax(0, 1.55fr);
   align-items: start;
   gap: 1rem;
 }
 .recognition-output .result-card { margin-block: 0; }
 @media (max-width: 760px) {
+  body[data-studio-mode="simple"] .sidebar nav { margin-top: 10px; }
   body[data-studio-mode="simple"] .recognition-output { grid-template-columns: minmax(0, 1fr); }
 }

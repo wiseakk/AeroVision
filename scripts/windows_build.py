@@ -80,6 +80,16 @@ def trim_wheels(lib):
             shutil.rmtree(path)
 
 
+def stage_capture_runtime(runtime):
+    """The experimental capture runtime is supplied only by the Alpha build."""
+    if os.environ.get("AEROVISION_ALPHA_FFMPEG") != "1":
+        return
+    bundle = ROOT / ".alpha-ffmpeg"
+    name = "ffmpeg.exe" if sys.platform == "win32" else "ffmpeg"
+    shutil.copy2(bundle / name, runtime / name)
+    shutil.copytree(bundle / "ffmpeg-source", runtime / "ffmpeg-source")
+
+
 def build():
     if sys.platform != "win32" or sys.maxsize < 2**32:
         raise RuntimeError("Use the x64 Windows runner")
@@ -107,6 +117,7 @@ def build():
                     f"/Fe:{PACKAGE / 'AeroVision.exe'}", "/link", "/MANIFEST:EMBED",
                     f"/MANIFESTINPUT:{SOURCE / 'utf8.manifest'}"], cwd=DIST, check=True)
     stage(PACKAGE / "app")
+    stage_capture_runtime(RUNTIME)
     shutil.copyfile(SOURCE / "README.txt", PACKAGE / "README.txt")
     shutil.make_archive(str(DIST / (BASE + "-CPU-Portable")), "zip", DIST, PACKAGE.name)
 

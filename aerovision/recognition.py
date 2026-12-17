@@ -1,3 +1,4 @@
+from dataclasses import replace
 from functools import lru_cache
 from pathlib import Path
 import re
@@ -139,6 +140,37 @@ def type1a_fields(image: Frame) -> tuple[Box, ...] | None:
     return boxes[0], boxes[1]
 
 
+
+def separated_letter_images(image: Frame) -> list[Frame]:
+    """Return two plausible isolated glyphs, never split touching strokes."""
+    height, width = image.shape[:2]
+    gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    _, ink = cv2.threshold(gray, 0, 1, cv2.THRESH_BINARY_INV | cv2.THRESH_OTSU)
+    columns = np.flatnonzero(ink.any(axis=0))
+    if not len(columns):
+        return []
+    # A blank vertical strip gives stronger isolation evidence than counting
+    # connected components, which can fragment letters or include noise.
+    runs = np.split(columns, np.flatnonzero(np.diff(columns) > 1) + 1)
+    if len(runs) != 2 or runs[1][0] - runs[0][-1] < max(2, round(height * .025)):
+        return []
+    images = []
+    for run in runs:
+        left, right = int(run[0]), int(run[-1]) + 1
+        rows = np.flatnonzero(ink[:, left:right].any(axis=1))
+        top, bottom = int(rows[0]), int(rows[-1]) + 1
+        if not (.48 * height <= bottom-top <= .92 * height
+                and .22 * height <= right-left <= 1.15 * height
+                and 0 < left < right < width and 0 < top < bottom < height):
+            return []
+        margin = max(1, round(height * .05))
+        glyph = image[max(0, top-margin):bottom+margin, max(0, left-margin):right+margin]
+        padding = round(height * .20)
+        background = tuple(float(x) for x in np.percentile(image, 85, axis=(0, 1)))
+        images.append(cv2.copyMakeBorder(glyph, 0, 0, padding, padding,
+                                         cv2.BORDER_CONSTANT, value=background))
+    return images
+
 def ocr_tensor(images: list[Frame], shape: tuple[int, int, int]) -> np.ndarray:
     channels, height, nominal_width = shape
     widths = [min(3200, max(nominal_width, int(height * (image.shape[1] / image.shape[0]))))
@@ -257,13 +289,41 @@ class PaddleRecognizer:
                        for key, box, tokens in zip(keys, boxes, glyphs, strict=True))
         return check_fields(name, fields, threshold)
 
+    def _retry_type1a_letters(self, crop: Frame, primary: OCRTrial, threshold: float) -> OCRTrial | None:
+        if primary.reason != "format" or len(primary.fields) != 3:
+            return None
+        top, letters, region = primary.fields
+        survivor = normalized(letters.raw)
+        if (len(survivor) != 1 or survivor not in LETTERS
+                or not TYPE1A_TOP_PATTERN.fullmatch(normalized(top.raw))
+                or not re.fullmatch(r"[0-9]{2,3}", normalized(region.raw))):
+            return None
+        left, y1, right, y2 = letters.box
+        images = separated_letter_images(crop[y1:y2, left:right])
+        if not images:
+            return None
+        isolated = self._infer(images)
+        if any(len(tokens) != 1 for tokens in isolated):
+            return None
+        glyphs = tuple(tokens[0] for tokens in isolated)
+        raw = "".join(glyph.symbol for glyph in glyphs)
+        if (survivor not in normalized(raw)
+                or min(glyph.score for glyph in glyphs) < max(.80, threshold)):
+            return None
+        candidate = replace(letters, raw=raw, characters=glyphs)
+        return replace(check_fields("type1a", (top, candidate, region), threshold),
+                       layout="type1a_isolated_letters")
+
     def read_type1a(self, crop: Frame, quality: float, threshold: float) -> Reading:
         boxes = type1a_fields(crop)
         if boxes is None:
             return Reading("", None, 0.0, quality, "geometry", "Две отдельные строки не найдены.")
         trial = self._read_layout(crop, "type1a", boxes, threshold)
-        raw = " ".join(field.raw for field in trial.fields).strip()
-        return Reading(raw, trial.text, trial.score, quality, trial.reason, trial.detail, (trial,))
+        retry = self._retry_type1a_letters(crop, trial, threshold)
+        chosen = retry if retry is not None and retry.text else trial
+        raw = " ".join(field.raw for field in chosen.fields).strip()
+        trials = (trial,) if retry is None else (trial, retry)
+        return Reading(raw, chosen.text, chosen.score, quality, chosen.reason, chosen.detail, trials)
 
     def read(self, crop: Frame, quality: float, threshold: float) -> Reading:
         height, width = crop.shape[:2]

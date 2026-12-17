@@ -66,3 +66,44 @@ class Type1ATests(unittest.TestCase):
         corners = candidates[0].corners
         self.assertIsNone(rectify(canvas, corners))
         self.assertIsNotNone(type1a_fields(rectify(canvas, corners, compact=True)))
+
+
+class IsolatedLetterRecoveryTests(unittest.TestCase):
+    def setUp(self):
+        from research.ocr_validation.layout_fixtures import draw_type_1a
+        self.image = draw_type_1a("K268YX197", cv2.FONT_HERSHEY_DUPLEX)
+
+    def recognize(self, isolated, *, letters="X", top="K268", score=.97):
+        calls = []
+        rec = PaddleRecognizer.__new__(PaddleRecognizer)
+
+        def infer(images):
+            calls.append(len(images))
+            values = (top, letters, "197") if len(calls) == 1 else isolated
+            value_score = .97 if len(calls) == 1 else score
+            return [tuple(CharacterScore(c, value_score) for c in value) for value in values]
+
+        rec._infer = infer
+        return rec.read_type1a(self.image, .9, .55), calls
+
+    def test_recovers_a_dropped_letter_with_two_independently_read_glyphs(self):
+        result, calls = self.recognize(("Y", "X"))
+        self.assertEqual(calls, [3, 2])
+        self.assertEqual(result.text, "K268YX197")
+        self.assertEqual(result.trials[0].fields[1].raw, "X")
+
+    def test_rejects_conflict_weak_glyph_and_unrelated_invalid_slot(self):
+        for isolated, options in [
+            (("Y", "T"), {}),
+            (("Y", "X"), {"score": .60}),
+            (("Y", "X"), {"top": "0268"}),
+            (("Y", "X"), {"letters": "0"}),
+        ]:
+            with self.subTest(isolated=isolated, options=options):
+                result, _ = self.recognize(isolated, **options)
+                self.assertIsNone(result.text)
+
+    def test_does_not_retry_a_valid_original(self):
+        result, calls = self.recognize(("Y", "T"), letters="YX")
+        self.assertEqual(calls, [3])
+        self.assertEqual(result.text, "K268YX197")

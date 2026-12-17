@@ -14,25 +14,29 @@ from aerovision.video_files import open_local_video, synthetic_avi_writer
 
 class PlatformCapabilitiesTests(unittest.TestCase):
     def test_explicit_matrix(self):
-        for name, backend, preview, recognition in (
-            ("linux", "v4l2", True, True),
-            ("win32", "dshow", True, False),
-            ("darwin", "files-only", False, False),
-            ("other", "files-only", False, False),
+        for name, machine, available, backend, live in (
+            ("linux", "x86_64", False, "v4l2", True),
+            ("win32", "AMD64", True, "dshow", True),
+            ("win32", "AMD64", False, "files-only", False),
+            ("darwin", "x86_64", True, "avfoundation", True),
+            ("darwin", "x86_64", False, "files-only", False),
+            ("darwin", "arm64", True, "files-only", False),
+            ("other", "x86_64", True, "files-only", False),
         ):
-            with self.subTest(name=name):
-                support = studio_capabilities(name)
+            with (self.subTest(name=name, machine=machine, available=available),
+                  patch("aerovision.capabilities.backend_available", return_value=available)):
+                support = studio_capabilities(name, machine=machine)
                 self.assertEqual((support.capture_backend, support.live_preview, support.live_recognition),
-                                 (backend, preview, recognition))
+                                 (backend, live, live))
                 self.assertTrue(support.photo_upload and support.video_upload and support.file_replay)
                 self.assertFalse(support.remote_processing)
 
     def test_files_only_does_not_query_or_start_capture(self):
         with (TemporaryDirectory() as temporary,
-              patch("aerovision.studio.studio_capabilities", return_value=studio_capabilities("darwin")),
-              patch("aerovision.studio.devices") as list_ocr,
+              patch("aerovision.studio.studio_capabilities", return_value=studio_capabilities("darwin", machine="arm64")),
+              patch("aerovision.studio.camera_inventory") as list_ocr,
               patch("aerovision.studio_additions.camera_inventory") as list_fpv,
-              patch("aerovision.studio_additions.DeviceSource") as source,
+              patch("aerovision.studio_additions.camera_source") as source,
               TestClient(create_app(Settings(data_dir=Path(temporary)))) as client):
             settings = client.get("/api/settings").json()
             fpv = client.get("/api/fpv/devices").json()

@@ -1,6 +1,5 @@
-from contextlib import contextmanager, ExitStack
+from contextlib import contextmanager
 from dataclasses import dataclass
-import sys
 from pathlib import Path
 from threading import Lock
 from typing import Iterator
@@ -8,17 +7,8 @@ from typing import Iterator
 import cv2
 import numpy as np
 
-from .config import CameraOptions
 from .domain import AeroVisionError, Frame
 from .video_files import open_local_video as file_capture
-
-
-if sys.platform == "linux":
-    from .linux_camera import camera_capture, devices, inspect_device
-else:
-    # Live OCR is a Linux-only feature. DirectShow is preview-only.
-    def devices():
-        return []
 
 
 _CAMERA_LOCK = Lock()
@@ -61,40 +51,25 @@ def reserve_camera(path: Path, bus: str | None):
 
 
 @contextmanager
-def open_video(path: Path, camera: CameraOptions | None = None) -> Iterator[cv2.VideoCapture]:
-    with ExitStack() as cleanup:
-        if camera:
-            if sys.platform != "linux":
-                raise AeroVisionError("USB-предпросмотр доступен в FPV-мониторе.")
-            device = inspect_device(path)
-            if device is None:
-                raise AeroVisionError("Интерфейс видеозахвата V4L2 недоступен. Проверьте подключение и права доступа.")
-            cleanup.enter_context(reserve_camera(path, device.bus))
-        capture = camera_capture(path) if camera else file_capture(path)
-        cleanup.callback(capture.release)
+def open_video(path: Path) -> Iterator[cv2.VideoCapture]:
+    capture = file_capture(path)
+    try:
         if not capture.isOpened():
-            if camera:
-                raise AeroVisionError("Не удалось открыть выбранное устройство. Проверьте, не занято ли оно другой программой.")
             raise AeroVisionError("Не удалось открыть выбранный источник видео.")
-        if camera:
-            capture.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*camera.fourcc))
-            capture.set(cv2.CAP_PROP_FRAME_WIDTH, camera.width)
-            capture.set(cv2.CAP_PROP_FRAME_HEIGHT, camera.height)
-            capture.set(cv2.CAP_PROP_FPS, camera.fps)
-            capture.set(cv2.CAP_PROP_BUFFERSIZE, 1)
         yield capture
+    finally:
+        capture.release()
 
 
-def read_frames(capture: cv2.VideoCapture, *, live: bool) -> Iterator[tuple[int, float | None, Frame]]:
+def read_frames(capture: cv2.VideoCapture) -> Iterator[tuple[int, float, Frame]]:
     index = 0
     while True:
         success, frame = capture.read()
         if not success or frame is None:
-            if live or index == 0:
+            if index == 0:
                 raise AeroVisionError("Источник видео не выдал кадр.")
             break
         if max(frame.shape[:2]) > 4096:
             raise AeroVisionError("Размер кадра превышает 4096 пикселей по одной из сторон.")
-        pts = None if live else capture.get(cv2.CAP_PROP_POS_MSEC)
-        yield index, pts, frame
+        yield index, capture.get(cv2.CAP_PROP_POS_MSEC), frame
         index += 1

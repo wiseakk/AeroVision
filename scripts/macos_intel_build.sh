@@ -26,10 +26,11 @@ PATH="$(brew --prefix coreutils)/libexec/gnubin:$PATH" bash scripts/fetch_models
 "$py" -E -s -B - "$package/app" <<'PY'
 from pathlib import Path
 import sys
-from scripts.windows_build import stage
+from scripts.windows_build import stage, stage_capture_runtime
 
 app = Path(sys.argv[1])
 stage(app, "requirements/macos-intel.txt")
+stage_capture_runtime(app.parent / "runtime")
 PY
 
 install -m 755 packaging/macos-intel/AeroVision.command "$package/AeroVision.command"
