@@ -10,6 +10,7 @@ import numpy as np
 
 from .config import CameraOptions
 from .domain import AeroVisionError, Frame
+from .video_files import open_local_video as file_capture
 
 
 if sys.platform == "linux":
@@ -57,11 +58,6 @@ def reserve_camera(path: Path, bus: str | None):
     finally:
         with _CAMERA_LOCK:
             _CAMERAS_IN_USE.difference_update(keys)
-
-
-def file_capture(path: Path) -> cv2.VideoCapture:
-    return cv2.VideoCapture(str(path), cv2.CAP_FFMPEG,
-                            [cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, 3000, cv2.CAP_PROP_READ_TIMEOUT_MSEC, 3000])
 
 
 @contextmanager

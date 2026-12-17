@@ -35,10 +35,26 @@ function status(id, message, error = false) {
   element.classList.toggle("error", error);
 }
 
+let developerMode = false;
+let copyValues = [];
+
+function setDeveloperMode(enabled, persist = true) {
+  developerMode = enabled;
+  document.body.dataset.studioMode = enabled ? "developer" : "simple";
+  $("developer-toggle").setAttribute("aria-pressed", String(enabled));
+  if (persist) {
+    try { localStorage.setItem("aerovision.ui.developer", enabled ? "1" : "0"); } catch { /* Optional preference. */ }
+  }
+  showSection();
+}
+const detailedStatus = (normal, details) => developerMode && details ? normal + " " + details : normal;
+
 function showSection() {
   const requested = location.hash.slice(1);
   const links = [...document.querySelectorAll("[data-section]")];
-  const active = links.find(link => link.dataset.section === requested) || links[0];
+  const active = links.find(link => link.dataset.section === requested &&
+    (developerMode || !link.classList.contains("developer-only"))) ||
+    links.find(link => link.dataset.section === "monitoring");
   for (const link of links) {
     const selected = link === active;
     $(link.dataset.section).hidden = !selected;
@@ -76,7 +92,7 @@ async function screen(id, url, rows = [], frame = {}) {
   const sy = canvas.height / frame.height;
   for (const row of rows) {
     const [left, top, right, bottom] = row.box;
-    const label = row.display_text || "OCR ?";
+    const label = row.text ? (row.display_text || row.text) : "Не прочитано";
     context.strokeStyle = row.text ? "#8de2b5" : "#f0bf74";
     context.lineWidth = Math.max(1.3, canvas.width / 350);
     context.strokeRect(left * sx, top * sy, (right-left) * sx, (bottom-top) * sy);
@@ -164,7 +180,7 @@ function diagnosticTrials(title, reading) {
     const body = table.createTBody();
     for (const field of trial.fields) {
       const row = body.insertRow();
-      row.insertCell().textContent = field.name === "main" ? "Основная часть" : "Регион";
+      row.insertCell().textContent = ({main: "Основная часть", region: "Регион", top: "Верхняя строка", bottom: "Нижняя строка", letters: "Буквы нижней строки"})[field.name] || field.name;
       row.insertCell().textContent = field.raw ? "«" + field.raw + "»" : "—";
       const scores = row.insertCell();
       scores.className = "ocr-characters";
@@ -228,9 +244,35 @@ function showDiagnostics(frame) {
   }
 }
 
+function showSimpleResult(rows, pendingMessage = null) {
+  copyValues = [...new Set(rows.filter(row => row.text).map(row => row.display_text || row.text))];
+  const kind = copyValues.length ? "Распознано" : rows.length ? "Не удалось уверенно прочитать" : "Номер не найден";
+  const summary = pendingMessage || kind;
+  if ($("result-summary").textContent !== summary) $("result-summary").textContent = summary;
+  $("copy-result").disabled = !copyValues.length;
+  $("copy-status").textContent = "";
+  $("result-numbers").replaceChildren(...copyValues.map(text => {
+    const item = document.createElement("li");
+    item.textContent = text;
+    return item;
+  }));
+}
+
+async function copyResult() {
+  const values = copyValues.join("\n");
+  if (!values) return;
+  try {
+    await navigator.clipboard.writeText(values);
+    $("copy-status").textContent = "Скопировано.";
+  } catch {
+    $("copy-status").textContent = "Буфер обмена недоступен. Выделите текст результата и скопируйте вручную.";
+  }
+}
+
 async function showFrame(frame, overlayOnly = false) {
   if (!overlayOnly) {
     latestFrame = frame;
+    showSimpleResult(frame.observations);
     $("runtime-top").textContent = deviceName(frame.device) + " · ONNX Runtime";
     $("metric-device").textContent = deviceName(frame.device);
     $("metric-mode").textContent = frame.notes.length ? "Переключение на CPU" : "ONNX Runtime";
@@ -307,13 +349,13 @@ async function readStream(response, signal) {
         const item = JSON.parse(line);
         if (item.type === "error") throw new Error(item.message);
         if (item.type === "end") {
-          status("monitor-status", "Видео обработано · кадров " + frames + ". " + notes.join(" "));
+          status("monitor-status", detailedStatus("Видео обработано.", "Кадров: " + frames + ". " + notes.join(" ")));
           return;
         }
         await showFrame(item);
         frames += 1;
         notes = item.notes;
-        status("monitor-status", "Видео обрабатывается · " + notes.join(" "));
+        status("monitor-status", detailedStatus("Видео обрабатывается…", notes.join(" ")));
       }
     }
     if (!signal.aborted) throw new Error("Поток прервался до окончания обработки.");
@@ -340,21 +382,26 @@ async function startSource(event) {
   $("start-source").disabled = $("source-kind").disabled = true;
   $("stop-source").disabled = false;
   $("enhance-status").textContent = settings.processing.enhance.enabled ? "Включён" : "Отключён";
-  status("monitor-status", "Подготовка источника и моделей…");
+  $("pick-image").disabled = $("pick-video").disabled = true;
+  latestFrame = null;
+  $("monitor-original").replaceChildren();
+  $("monitor-enhanced").replaceChildren();
+  showSimpleResult([], "Обработка…");
+  status("monitor-status", "Обработка…");
   try {
     if (kind === "sample") {
-      const query = "?diagnostics=" + $("diagnostic-mode").checked;
+      const query = "?diagnostics=" + (developerMode && $("diagnostic-mode").checked);
       const frame = await (await request("/api/sample" + query, post(settings.processing, signal))).json();
       if (signal.aborted) return;
       await showFrame(frame);
-      status("monitor-status", "Синтетический кадр · эталон " + frame.truth + ". " + frame.notes.join(" "));
+      status("monitor-status", detailedStatus("Учебный кадр обработан.", "Эталон: " + frame.truth + ". " + frame.notes.join(" ")));
     } else if (kind === "camera") {
       const response = await request("/api/camera/" + camera, post({camera: settings.camera, processing: settings.processing}, signal));
       await readStream(response, signal);
     } else {
       const suffix = file.name.lastIndexOf(".") >= 0 ? file.name.slice(file.name.lastIndexOf(".")) : "";
       const query = new URLSearchParams({suffix, options: JSON.stringify(settings.processing),
-        diagnostics: kind === "image" && $("diagnostic-mode").checked});
+        diagnostics: kind === "image" && developerMode && $("diagnostic-mode").checked});
       const response = await request("/api/process/" + kind + "?" + query, {
         method: "POST", headers: {"Content-Type": "application/octet-stream"}, body: file, signal,
       });
@@ -363,15 +410,22 @@ async function startSource(event) {
         const frame = await response.json();
         if (signal.aborted) return;
         await showFrame(frame);
-        status("monitor-status", "Изображение обработано. " + frame.notes.join(" "));
+        status("monitor-status", detailedStatus("Изображение обработано.", frame.notes.join(" ")));
       }
     }
   } catch (error) {
-    if (!signal.aborted) status("monitor-status", error.message, true);
+    if (!signal.aborted) {
+      status("monitor-status", error.message, true);
+      showSimpleResult([], "Не удалось обработать источник.");
+    }
   } finally {
-    if (signal.aborted) status("monitor-status", "Обработка остановлена.");
+    if (signal.aborted) {
+      status("monitor-status", "Обработка остановлена.");
+      if ($("result-summary").textContent === "Обработка…") showSimpleResult([], "Обработка остановлена.");
+    }
     monitoring = null;
     $("start-source").disabled = $("source-kind").disabled = false;
+    $("pick-image").disabled = $("pick-video").disabled = false;
     $("stop-source").disabled = true;
   }
 }
@@ -679,7 +733,20 @@ function bindEvents() {
   window.addEventListener("hashchange", showSection);
   window.addEventListener("pagehide", () => { monitoring?.abort(); labRequest?.abort(); });
   window.addEventListener("resize", drawChart);
-  $("source-kind").addEventListener("change", updateSource);
+  $("developer-toggle").addEventListener("click", () => setDeveloperMode(!developerMode));
+  $("copy-result").addEventListener("click", copyResult);
+  for (const kind of ["image", "video"]) {
+    $("pick-" + kind).addEventListener("click", () => {
+      $("source-kind").value = kind;
+      $("source-file").value = "";
+      updateSource();
+      $("source-file").click();
+    });
+  }
+  $("source-kind").addEventListener("change", () => {
+    $("source-file").value = "";
+    updateSource();
+  });
   $("source-form").addEventListener("submit", startSource);
   $("scan-devices").addEventListener("click", refreshDevices);
   $("stop-source").addEventListener("click", () => monitoring?.abort());
@@ -715,14 +782,25 @@ function bindEvents() {
 }
 
 async function init() {
-  showSection();
+  try { developerMode = localStorage.getItem("aerovision.ui.developer") === "1"; } catch { /* Optional preference. */ }
+  setDeveloperMode(developerMode, false);
   try {
     defaults = await (await request("/api/settings")).json();
-    if (defaults.capture_backend === "dshow") {
-      $("source-kind").querySelector('[value="camera"]').remove();
+    const backend = defaults.capture_backend;
+    if (backend !== "v4l2" && !defaults.capabilities?.live_recognition) {
+      $("source-kind").querySelector('[value="camera"]')?.remove();
       $("camera-fps").closest("article").hidden = true;
-      $("fpv-input").options[0].textContent = "USB · DirectShow";
     }
+    const usb = $("fpv-input").querySelector('[value="device"]');
+    if (backend === "files-only" || defaults.capabilities?.live_preview === false) {
+      usb?.remove();
+      $("fpv-input").value = "replay";
+      $("fpv-input").dispatchEvent(new Event("change"));
+    } else if (backend === "dshow" && usb) {
+      usb.textContent = "Камера / USB-приёмник";
+    }
+    $("source-kind").value = "image";
+    updateSource();
     $("sidebar-version").textContent = defaults.version;
     settings = {camera: clone(defaults.camera), processing: clone(defaults.processing)};
     try {
@@ -746,8 +824,7 @@ async function init() {
     $("benchmark-columns").append(row);
     bindEvents();
     showSection();
-    if (!$("monitoring").hidden) startSource();
-    else status("monitor-status", "Выберите источник для обработки.");
+    status("monitor-status", "Выберите файл для обработки.");
   } catch (error) {
     $("startup-error").hidden = false;
     status("startup-error", "Studio не получил настройки. " + error.message, true);

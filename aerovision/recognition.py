@@ -1,5 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
+import re
 from typing import Protocol
 
 import cv2
@@ -8,6 +9,7 @@ import yaml
 
 from .domain import (
     AeroVisionError, Box, CharacterScore, Frame, LETTERS, OCRField, OCRTrial, PLATE_PATTERN, Reading, TO_LATIN,
+    TYPE1A_ASPECT, TYPE1A_BOTTOM_PATTERN, TYPE1A_TOP_PATTERN,
 )
 from .runtime import Inference
 
@@ -87,6 +89,56 @@ def adaptive_layout(image: Frame) -> tuple[Box, Box] | None:
     )
 
 
+def type1a_fields(image: Frame) -> tuple[Box, ...] | None:
+    """Find two clearly separated text bands in a rectified compact sign."""
+    height, width = image.shape[:2]
+    if height < 32 or width < 48 or not TYPE1A_ASPECT[0] <= width / height <= TYPE1A_ASPECT[1]:
+        return None
+    left, right = round(width * .065), round(width * .935)
+    top, bottom = round(height * .07), round(height * .93)
+    gray = cv2.cvtColor(image[top:bottom, left:right], cv2.COLOR_BGR2GRAY)
+    if np.percentile(gray, 85) - np.percentile(gray, 5) < 30:
+        return None
+    _, ink = cv2.threshold(gray, 0, 1, cv2.THRESH_BINARY_INV | cv2.THRESH_OTSU)
+    if not .027 <= float(ink.mean()) <= .49:
+        return None
+    profile = ink.mean(axis=1)
+    first, last = round(height * .38) - top, round(height * .62) - top
+    gap = first + int(np.argmin(profile[first:last]))
+    minimum_gap = max(2, round(height * .035))
+    if (profile[gap] > .035
+            or np.count_nonzero(profile[first:last] <= .035) < minimum_gap):
+        return None
+    boxes = []
+    for start, end in ((0, gap), (gap+1, len(profile))):
+        rows = np.flatnonzero(profile[start:end] >= .060) + start
+        if not len(rows) or not .16 * height <= rows[-1] - rows[0] + 1 <= .46 * height:
+            return None
+        active = ink[rows[0]:rows[-1]+1]
+        columns = np.flatnonzero(active.mean(axis=0) >= .055)
+        if not len(columns) or columns[-1] - columns[0] < .28 * width:
+            return None
+        margin = max(2, round(height * .042))
+        boxes.append((max(0, left+int(columns[0])-margin), top+max(start, int(rows[0])-margin),
+                      min(width, left+int(columns[-1])+margin+1), top+min(end, int(rows[-1])+margin+1)))
+    # A regional divider, unlike a glyph stroke, continues well below the lower
+    # glyph band. Split only if its run is thin and distinct from other marks.
+    x1, y1, x2, y2 = boxes[1]
+    span = slice(max(0, y1-top), min(len(ink), y2-top))
+    below = ink[min(len(ink), y2-top):]
+    start, stop = max(0, round(width * .43)-left), min(ink.shape[1], round(width * .70)-left)
+    if len(below) >= round(height * .07) and start < stop:
+        columns = np.flatnonzero((ink[span].mean(axis=0) >= .72)
+                                 & (below.mean(axis=0) >= .74))
+        columns = columns[(columns >= start) & (columns < stop)]
+        if len(columns) and columns[-1]-columns[0] <= round(width * .022):
+            middle_left, middle_right = left + int(columns[0]), left + int(columns[-1]) + 1
+            inset = max(1, round(width * .007))
+            if min(middle_left-inset-x1, x2-middle_right-inset) >= round(width * .17):
+                return boxes[0], (x1, y1, middle_left-inset, y2), (middle_right+inset, y1, x2, y2)
+    return boxes[0], boxes[1]
+
+
 def ocr_tensor(images: list[Frame], shape: tuple[int, int, int]) -> np.ndarray:
     channels, height, nominal_width = shape
     widths = [min(3200, max(nominal_width, int(height * (image.shape[1] / image.shape[0]))))
@@ -117,11 +169,26 @@ def normalized(text: str) -> str:
 
 
 def check_fields(layout: str, fields: tuple[OCRField, ...], threshold: float) -> OCRTrial:
-    main, region = (normalized(item.raw) for item in fields)
+    texts = [normalized(item.raw) for item in fields]
+    main, region = texts[0], "".join(texts[1:])
     scores = [item.score for field in fields for item in field.characters]
     mean = sum(scores) / len(scores) if scores else 0.0
     if not main and not region:
         return OCRTrial(layout, fields, None, mean, "no_text", "Модель не вернула символы в обоих полях.")
+    if layout == "type1a":
+        separated_ok = (len(texts) != 3 or
+                        (re.fullmatch(rf"[{LETTERS}]{{2}}", texts[1])
+                         and re.fullmatch(r"[0-9]{2,3}", texts[2])))
+        if not separated_ok or not TYPE1A_TOP_PATTERN.fullmatch(main) or not TYPE1A_BOTTOM_PATTERN.fullmatch(region):
+            return OCRTrial(layout, fields, None, mean, "format",
+                            "Строки знака 1А должны содержать букву и 3 цифры, затем 2 буквы и 2 или 3 цифры.")
+        floor = max(.25, threshold-.25)
+        row_means = [sum(symbol.score for symbol in row.characters) / len(row.characters)
+                     if row.characters else 0.0 for row in fields]
+        if min(row_means) < threshold or min(scores, default=0.0) < floor:
+            return OCRTrial(layout, fields, None, mean, "low_confidence",
+                            "Не удалось уверенно прочитать обе строки знака 1А.")
+        return OCRTrial(layout, fields, main + region, mean)
     if len(main) != 6:
         detail = f"В основной части {len(main)} из 6 символов."
     elif len(region) not in (2, 3):
@@ -177,14 +244,26 @@ class PaddleRecognizer:
             raise AeroVisionError(f"Модель OCR и словарь несовместимы: получен выход {output.shape}.")
         return [decode_ctc(field, self.characters) for field in output]
 
-    def _read_layout(self, crop: Frame, name: str, boxes: tuple[Box, Box], threshold: float) -> OCRTrial:
+    def _read_layout(self, crop: Frame, name: str, boxes: tuple[Box, ...], threshold: float) -> OCRTrial:
         if any(right-left < 4 or bottom-top < 5 for left, top, right, bottom in boxes):
             return OCRTrial(name, (), None, 0.0, "geometry", "Одно из полей слишком мало для OCR.")
         images = [crop[top:bottom, left:right] for left, top, right, bottom in boxes]
         glyphs = self._infer(images)
+        if name == "type1a":
+            keys = ("top", "letters", "region") if len(boxes) == 3 else ("top", "bottom")
+        else:
+            keys = ("main", "region")
         fields = tuple(OCRField(key, box, "".join(item.symbol for item in tokens), tokens)
-                       for key, box, tokens in zip(("main", "region"), boxes, glyphs, strict=True))
+                       for key, box, tokens in zip(keys, boxes, glyphs, strict=True))
         return check_fields(name, fields, threshold)
+
+    def read_type1a(self, crop: Frame, quality: float, threshold: float) -> Reading:
+        boxes = type1a_fields(crop)
+        if boxes is None:
+            return Reading("", None, 0.0, quality, "geometry", "Две отдельные строки не найдены.")
+        trial = self._read_layout(crop, "type1a", boxes, threshold)
+        raw = " ".join(field.raw for field in trial.fields).strip()
+        return Reading(raw, trial.text, trial.score, quality, trial.reason, trial.detail, (trial,))
 
     def read(self, crop: Frame, quality: float, threshold: float) -> Reading:
         height, width = crop.shape[:2]

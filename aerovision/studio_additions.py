@@ -22,10 +22,11 @@ from research.ocr_training.evaluate import PaddleControl
 from research.ocr_validation.calibrate import sigmoid
 
 from . import __version__
+from .capabilities import StudioCapabilities
 from .capture import decode_image
 from .config import CameraOptions, Device, Options, ROOT, Settings
 from .domain import AeroVisionError, PLATE_PATTERN
-from .fpv import BACKEND, FORMATS, inventory as camera_inventory, DeviceSource, MonitorSlot, Replay, SCENARIOS
+from .fpv import FORMATS, inventory as camera_inventory, DeviceSource, MonitorSlot, Replay, SCENARIOS
 from .recognition import normalized
 
 
@@ -138,17 +139,27 @@ def compare(settings: Settings, path: Path, expected: str | None, device: Device
             "physical_fpv": "NOT RUN", "image": preview(image)}
 
 
-def router(settings: Settings, slot: MonitorSlot, preview) -> APIRouter:
+def router(settings: Settings, slot: MonitorSlot, preview, capabilities: StudioCapabilities) -> APIRouter:
     api = APIRouter()
 
     @api.get("/api/fpv/devices")
     def inventory(details: bool = True):
-        return {"backend": BACKEND, "devices": camera_inventory(modes=details), "decoders": sorted(FORMATS), "scenarios": SCENARIOS}
+        available = capabilities.live_preview
+        return {
+            "backend": capabilities.capture_backend, "capabilities": asdict(capabilities),
+            "devices": camera_inventory(modes=details) if available else [],
+            "decoders": sorted(FORMATS) if available else [], "scenarios": SCENARIOS,
+        }
 
-    @api.post("/api/fpv/device")
-    def live(options: FPVRequest):
-        source = DeviceSource(options.path, options.camera)
-        return {"id": slot.start(source.open, BACKEND)}
+    if capabilities.live_preview:
+        @api.post("/api/fpv/device")
+        def live(options: FPVRequest):
+            source = DeviceSource(options.path, options.camera)
+            return {"id": slot.start(source.open, capabilities.capture_backend)}
+    else:
+        @api.post("/api/fpv/device")
+        def unsupported_live():
+            raise HTTPException(501, "Предпросмотр камеры недоступен. Выберите локальное видео.")
 
     @api.post("/api/fpv/replay")
     async def playback(request: Request, suffix: str = ".avi",

@@ -7,7 +7,7 @@ from .config import Device, ProcessingOptions
 from .detection import Detector, GeometryDetector, HybridDetector, YoloXDetector
 from .domain import CropAnalysis, Frame, Observation, Reading, intersection_over_union
 from .enhance import enhance_image, quality, rectify
-from .recognition import PaddleRecognizer, Recognizer
+from .recognition import PaddleRecognizer, Recognizer, type1a_fields
 from .runtime import Inference
 
 
@@ -59,10 +59,17 @@ class Pipeline:
     def notes(self) -> list[str]:
         return list(dict.fromkeys(model.note for model in self.inferences if model.note))
 
-    def compare_crops(self, original: Frame, processed: Frame) -> tuple[Reading, Reading, Reading]:
+    def compare_crops(
+        self, original: Frame, processed: Frame, *, allow_type1a: bool = False,
+    ) -> tuple[Reading, Reading, Reading]:
         threshold = self.options.recognition_threshold
-        before = self.recognizer.read(original, quality(original), threshold)
-        after = before if processed is original else self.recognizer.read(processed, quality(processed), threshold)
+        # Pick the layout from the unenhanced geometry. Never infer it from
+        # a format match or let an enhancement switch it mid-comparison.
+        compact_reader = getattr(self.recognizer, "read_type1a", None) if allow_type1a else None
+        reader = (compact_reader if compact_reader is not None and type1a_fields(original) is not None
+                  else self.recognizer.read)
+        before = reader(original, quality(original), threshold)
+        after = before if processed is original else reader(processed, quality(processed), threshold)
         if before.reason == "conflict" or after.reason == "conflict":
             return before if before.reason == "conflict" else after, before, after
         if before.text and after.text and before.text != after.text:
@@ -75,11 +82,21 @@ class Pipeline:
             reading = before
         return reading, before, after
 
-    def process(self, frame: Frame, *, preview: bool = False, diagnostics: bool = False) -> Result:
+    def process(self, frame: Frame, *, preview: bool = False, diagnostics: bool = False,
+                allow_type1a: bool = False) -> Result:
         started = perf_counter()
         settings = self.options
         detections = self.detector.detect(frame, settings.detection_threshold)
         geometry = []
+        compact = (self.geometry.detect_type1a(frame, max(.45, settings.detection_threshold))
+                   if allow_type1a and (detections or settings.detector == "geometry") else [])
+        # Geometry by itself is not a trusted detection in neural/hybrid mode.
+        # It can supply corners to an overlapping confirmed detection.
+        if allow_type1a and settings.detector == "geometry":
+            for candidate in compact:
+                if all(intersection_over_union(candidate.box, item.box) < .55 for item in detections):
+                    detections.append(replace(candidate, confirmed=True, source="Геометрия 1А"))
+            detections = detections[:8]
         use_perspective = settings.enhance.enabled and settings.enhance.perspective
         if use_perspective and settings.detector == "yolox" and detections:
             geometry = self.geometry.detect(frame, 0.30)
@@ -99,7 +116,12 @@ class Pipeline:
             aligned = original
             corners = detection.corners
             perspective = "disabled"
-            if use_perspective:
+            compact_match = max(compact, key=lambda item: intersection_over_union(item.box, detection.box), default=None)
+            if compact_match and intersection_over_union(compact_match.box, detection.box) >= .55:
+                correction = rectify(frame, compact_match.corners, compact=True)
+                if correction is not None and type1a_fields(correction) is not None:
+                    aligned, perspective = correction, "rectified"
+            if use_perspective and aligned is original:
                 perspective = "no_corners"
                 if corners is None:
                     match = max(geometry, key=lambda item: intersection_over_union(item.box, detection.box), default=None)
@@ -113,7 +135,7 @@ class Pipeline:
             processed = enhance_image(aligned, settings.enhance)
             before = after = None
             if detection.confirmed or diagnostics:
-                reading, before, after = self.compare_crops(aligned, processed)
+                reading, before, after = self.compare_crops(aligned, processed, allow_type1a=allow_type1a)
             else:
                 reading = Reading("", None, 0.0, quality(original))
             if not detection.confirmed:
@@ -124,7 +146,7 @@ class Pipeline:
                 if aligned is original:
                     analysis = CropAnalysis(original, processed, perspective, before, after)
                 else:
-                    raw = self.recognizer.read(original, quality(original), settings.recognition_threshold)
+                    raw, _, _ = self.compare_crops(original, original, allow_type1a=allow_type1a)
                     analysis = CropAnalysis(original, processed, perspective, raw, after, aligned, before)
             if preview and crop_original is None:
                 crop_original, crop_enhanced = original, processed

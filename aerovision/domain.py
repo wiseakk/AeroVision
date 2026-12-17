@@ -10,6 +10,9 @@ CYRILLIC = "АВЕКМНОРСТУХ"
 TO_LATIN = str.maketrans(CYRILLIC, LETTERS)
 TO_CYRILLIC = str.maketrans(LETTERS, CYRILLIC)
 PLATE_PATTERN = re.compile(rf"[{LETTERS}][0-9]{{3}}[{LETTERS}]{{2}}[0-9]{{2,3}}")
+TYPE1A_TOP_PATTERN = re.compile(rf"[{LETTERS}][0-9]{{3}}")
+TYPE1A_BOTTOM_PATTERN = re.compile(rf"[{LETTERS}]{{2}}[0-9]{{2,3}}")
+TYPE1A_ASPECT = (1.14, 2.12)
 
 Frame = np.ndarray
 Box = tuple[int, int, int, int]

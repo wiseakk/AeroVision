@@ -149,7 +149,9 @@ class TestFPVRoutes(unittest.TestCase):
             with TestClient(app) as client:
                 self.assertEqual(client.get("/api/settings").json()["version"], "0.8.0")
                 self.assertIn("devices", client.get("/api/fpv/devices").json())
-                self.assertEqual(client.post("/api/fpv/device", json={"path": "/dev/video999999"}).status_code, 422)
+                hardware_available = client.get("/api/settings").json()["capabilities"]["live_preview"]
+                self.assertEqual(client.post("/api/fpv/device", json={"path": "/dev/video999999"}).status_code,
+                                 422 if hardware_available else 501)
                 self.assertEqual(client.get("/physical-tool/api/session").json()["count"], 0)
                 self.assertEqual(client.get("/physical-tool/assets/physical.js").status_code, 200)
                 identity = client.post("/api/fpv/replay?scenario=drops&loop=true", content=video.read_bytes()).json()["id"]

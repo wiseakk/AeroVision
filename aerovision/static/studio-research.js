@@ -349,7 +349,7 @@
     showSourceOptions();
     if (!active) {
       if (usbMode()) scan();
-      else status("fpv-status", "Выберите учебный ролик и сценарий.");
+      else status("fpv-status", "Выберите учебный ролик.");
     }
   });
   $("fpv-file").addEventListener("change", showSourceOptions);
