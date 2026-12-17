@@ -1,0 +1,56 @@
+"""Intel preview wrapper: existing Studio, only local files and synthetic inputs."""
+
+import os
+import re
+import runpy
+
+if __name__ == "__main__":
+    os.environ["OPENCV_IO_MAX_IMAGE_PIXELS"] = "16777216"
+
+from fastapi.responses import HTMLResponse, JSONResponse
+
+from aerovision import studio
+from aerovision.studio_additions import SCENARIOS
+
+_core_create_app = studio.create_app
+_REPLACED = {"/", "/api/devices", "/api/fpv/devices", "/api/fpv/device",
+             "/api/camera/{number}"}
+_UNSUPPORTED = "В Intel Preview доступны только учебные сцены и файлы."
+
+
+def create_preview_app(settings):
+    page = (studio.STATIC / "index.html").read_text(encoding="utf-8")
+    for value in ("device", "camera"):
+        page, count = re.subn(rf'<option value="{value}">[^<]*</option>', "", page)
+        if count != 1:
+            raise RuntimeError(f"Unexpected Studio source selector: {value}")
+    studio.BACKEND = "files-only"
+    app = _core_create_app(settings)
+    old = [route for route in app.router.routes if getattr(route, "path", None) in _REPLACED]
+    if {route.path for route in old} != _REPLACED or len(old) != len(_REPLACED):
+        raise RuntimeError("Unexpected Studio routes for Intel Preview")
+    app.router.routes[:] = [route for route in app.router.routes if route not in old]
+
+    @app.get("/", response_class=HTMLResponse)
+    def home():
+        return page
+
+    @app.get("/api/devices")
+    def devices():
+        return []
+
+    @app.get("/api/fpv/devices")
+    def fpv_devices():
+        return {"backend": "files-only", "devices": [], "decoders": [], "scenarios": SCENARIOS}
+
+    @app.post("/api/fpv/device")
+    @app.post("/api/camera/{number}")
+    def no_camera():
+        return JSONResponse({"detail": _UNSUPPORTED}, status_code=501)
+
+    return app
+
+
+if __name__ == "__main__":
+    studio.create_app = create_preview_app
+    runpy.run_module("aerovision.portable", run_name="__main__")
