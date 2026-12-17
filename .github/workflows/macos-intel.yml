@@ -26,6 +26,7 @@ jobs:
         shell: bash
         run: |
           test "$(uname -sm)" = 'Darwin x86_64'
+          export HOMEBREW_NO_AUTO_UPDATE=1
           brew list --versions coreutils || brew install coreutils
           bash scripts/macos_intel_build.sh
       - name: Verify extracted archive, synthetic demo and shutdown

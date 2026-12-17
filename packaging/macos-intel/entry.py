@@ -3,19 +3,44 @@
 import os
 import re
 import runpy
+from pathlib import Path
 
 if __name__ == "__main__":
     os.environ["OPENCV_IO_MAX_IMAGE_PIXELS"] = "16777216"
 
+import cv2
 from fastapi.responses import HTMLResponse, JSONResponse
 
-from aerovision import studio
+from aerovision import capture, fpv, simulator, studio
 from aerovision.studio_additions import SCENARIOS
 
 _core_create_app = studio.create_app
 _REPLACED = {"/", "/api/devices", "/api/fpv/devices", "/api/fpv/device",
              "/api/camera/{number}"}
 _UNSUPPORTED = "В Intel Preview доступны только учебные сцены и файлы."
+
+
+class _SimulatorCV:
+    """Select OpenCV's built-in MJPEG backend for the generated AVI."""
+
+    @staticmethod
+    def VideoWriter(path, codec, fps, size):
+        return cv2.VideoWriter(path, cv2.CAP_OPENCV_MJPEG, codec, fps, size)
+
+    def __getattr__(self, name):
+        return getattr(cv2, name)
+
+
+_core_file_capture = capture.file_capture
+
+
+def open_preview_file(path):
+    if Path(path).suffix.lower() == ".avi":
+        reader = cv2.VideoCapture(str(path), cv2.CAP_OPENCV_MJPEG)
+        if reader.isOpened():
+            return reader
+        reader.release()
+    return _core_file_capture(path)
 
 
 def create_preview_app(settings):
@@ -52,5 +77,7 @@ def create_preview_app(settings):
 
 
 if __name__ == "__main__":
+    simulator.cv2 = _SimulatorCV()
+    capture.file_capture = fpv.file_capture = open_preview_file
     studio.create_app = create_preview_app
     runpy.run_module("aerovision.portable", run_name="__main__")
