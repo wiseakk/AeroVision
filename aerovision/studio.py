@@ -34,6 +34,7 @@ from .capture import decode_image, open_video, read_frames
 from .config import CameraOptions, BenchmarkOptions, Options, ProcessingOptions, Settings, SimulationOptions
 from .domain import AeroVisionError, Frame, TO_CYRILLIC
 from .fusion import Fusion
+from .player import router as player_router
 from .fpv import MonitorSlot, camera_inventory, camera_source
 from .pipeline import DETECTOR_FILE, OCR_DICTIONARY, OCR_FILE, Pipeline, Result
 from .simulator import FPS, HEIGHT, WIDTH, sequence, write_fixture
@@ -217,7 +218,7 @@ class LocalRequests:
                 outbound = MutableHeaders(scope=message)
                 outbound["X-Content-Type-Options"] = "nosniff"
                 outbound["Content-Security-Policy"] = (
-                    "default-src 'self'; img-src 'self' data:; object-src 'none'; "
+                    "default-src 'self'; img-src 'self' data: blob:; object-src 'none'; "
                     "frame-ancestors 'none'; base-uri 'none'"
                 )
             await send(message)
@@ -272,6 +273,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
         return build
 
+    app.include_router(player_router(settings, result_payload))
     app.include_router(additions_router(settings, fpv, preview_image, capabilities, live_processor))
 
     @app.exception_handler(AeroVisionError)
@@ -352,7 +354,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         try:
             fpv.ensure_available()
             source = camera_source("v4l2", f"/dev/video{number}", camera)
-            identity = fpv.start(source.open, "v4l2", processor=live_processor(processing))
+            identity = fpv.start(source.open, "v4l2", processor=live_processor(processing),
+                                 cadence=processing.cadence)
         except AeroVisionError as error:
             return JSONResponse({"type": "error", "message": str(error)})
 

@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 ROOT = Path(__file__).resolve().parents[1]
 Device = Literal["auto", "cpu", "cuda"]
+Cadence = Literal["eco", "balanced", "max"]
 DetectorName = Literal["hybrid", "yolox", "geometry"]
 
 
@@ -25,6 +26,7 @@ class EnhanceOptions(Options):
 
 class ProcessingOptions(Options):
     device: Device = "auto"
+    cadence: Cadence = "balanced"
     detector: DetectorName = "hybrid"
     detection_threshold: float = Field(0.30, ge=0.05, le=0.95)
     recognition_threshold: float = Field(0.55, ge=0, le=1)

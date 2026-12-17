@@ -162,7 +162,8 @@ def router(settings: Settings, slot: MonitorSlot, preview, capabilities: StudioC
                     raise HTTPException(501, "Живое распознавание недоступно на этой платформе.")
                 processor = live_processor(options.processing)
             source = camera_source(capabilities.capture_backend, options.path, options.camera)
-            return {"id": slot.start(source.open, capabilities.capture_backend, processor=processor)}
+            return {"id": slot.start(source.open, capabilities.capture_backend, processor=processor,
+                                     cadence=options.processing.cadence if options.processing else "balanced")}
     else:
         @api.post("/api/fpv/device")
         def unsupported_live():

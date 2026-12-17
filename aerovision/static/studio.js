@@ -40,6 +40,11 @@ let copyValues = [];
 
 function setDeveloperMode(enabled, persist = true) {
   developerMode = enabled;
+  document.querySelector(".shell").hidden = !enabled;
+  $("workspace").hidden = enabled;
+  $("skip-navigation").href = enabled ? "#main-content" : "#stage";
+  if (!enabled) monitoring?.abort();
+  window.dispatchEvent(new Event("modechange"));
   document.body.dataset.studioMode = enabled ? "developer" : "simple";
   $("developer-toggle").setAttribute("aria-pressed", String(enabled));
   if (persist) {
@@ -600,6 +605,7 @@ function drawChart() {
   context.scale(ratio, ratio);
   const {width, height} = rect;
   const metric = $("plot-mode").value;
+  const palette = getComputedStyle(canvas);
   const left = 57, right = width - 25, top = 41, bottom = height - 33;
   const upper = Math.max(1, Math.ceil(Math.max(0, ...currentReport.rows.map(row => row[metric] ?? 0)) * 4) / 4);
   const x = level => left + (right-left) * level;
@@ -608,8 +614,8 @@ function drawChart() {
   context.lineWidth = 1;
   for (let tick = 0; tick <= 4; tick++) {
     const value = upper * tick / 4;
-    context.strokeStyle = "#414956";
-    context.fillStyle = "#a4afbd";
+    context.strokeStyle = palette.getPropertyValue("--border");
+    context.fillStyle = palette.getPropertyValue("--muted");
     context.beginPath();
     context.moveTo(left, y(value));
     context.lineTo(right, y(value));
@@ -622,7 +628,7 @@ function drawChart() {
     context.fillText(Math.round(value * 100) + " %", x(value), bottom + 19);
   }
   context.textAlign = "left";
-  const series = [["baseline", "#9eb8d9"], ["enhance", "#f0bf74"]];
+  const series = [["baseline", palette.getPropertyValue("--accent")], ["enhance", palette.getPropertyValue("--warn")]];
   for (const [index, [mode, color]] of series.entries()) {
     context.fillStyle = color;
     context.fillRect(left + index*91, 13, 9, 9);
@@ -734,6 +740,7 @@ async function startBenchmark(event) {
 function fillSettings() {
   const {processing, camera} = settings;
   $("device").value = processing.device;
+  $("cadence").value = processing.cadence || "balanced";
   $("detector").value = processing.detector;
   $("detection-threshold").value = processing.detection_threshold;
   $("recognition-threshold").value = processing.recognition_threshold;
@@ -757,7 +764,7 @@ function saveSettings(event) {
   }
   for (const key of Object.keys(defaults.processing.enhance)) enhance[key] = $("enhance-" + key).checked;
   settings = {camera, processing: {
-    enhance, device: $("device").value, detector: $("detector").value, fusion: $("fusion").checked,
+    enhance, cadence: $("cadence").value, device: $("device").value, detector: $("detector").value, fusion: $("fusion").checked,
     detection_threshold: $("detection-threshold").valueAsNumber,
     recognition_threshold: $("recognition-threshold").valueAsNumber,
   }};
@@ -790,6 +797,7 @@ function bindEvents() {
   window.addEventListener("hashchange", showSection);
   window.addEventListener("pagehide", () => { monitoring?.abort(); labRequest?.abort(); });
   window.addEventListener("resize", drawChart);
+  window.addEventListener("themechange", drawChart);
   $("developer-toggle").addEventListener("click", () => setDeveloperMode(!developerMode));
   $("copy-result").addEventListener("click", copyResult);
   $("source-kind").addEventListener("change", () => {
@@ -872,9 +880,12 @@ async function init() {
     }
     $("benchmark-columns").append(row);
     bindEvents();
+    window.setupWorkspace();
     showSection();
     status("monitor-status", "Выберите файл для обработки.");
   } catch (error) {
+    $("media-error").hidden = false;
+    $("media-error").textContent = "Не удалось запустить приложение. Обновите страницу или перезапустите AeroVision.";
     $("startup-error").hidden = false;
     status("startup-error", "Studio не получил настройки. " + error.message, true);
   }

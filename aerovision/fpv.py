@@ -17,7 +17,7 @@ import cv2
 import numpy as np
 
 from .capture import Packet, file_capture
-from .config import CameraOptions
+from .config import Cadence
 from .domain import AeroVisionError
 
 if sys.platform == "linux":
@@ -224,8 +224,19 @@ def jpeg(image):
     return "data:image/jpeg;base64," + base64.b64encode(encoded).decode("ascii")
 
 
+def recognition_delay(cadence: Cadence, elapsed: float) -> float:
+    """Пауза после анализа в секундах. На долгих кадрах не ждём дольше одного периода."""
+    if cadence == "max":
+        return 0.
+    # Целевая частота стартов и доля времени, отведённая потоку OCR.
+    fps, duty = (5, .5) if cadence == "eco" else (15, .8)
+    period = 1 / fps
+    return min(period, max(period, elapsed / duty) - elapsed)
+
+
 class Monitor:
-    def __init__(self, factory, kind: str, *, cleanup=None, lease_seconds: float = 10, processor=None):
+    def __init__(self, factory, kind: str, *, cleanup=None, lease_seconds: float = 10,
+                 processor=None, cadence: Cadence = "balanced"):
         self.id = uuid4().hex
         self.kind = kind
         self.factory = factory
@@ -237,6 +248,7 @@ class Monitor:
         self.lease = lease_seconds
         self.latest = None
         self.processor = processor
+        self.cadence = cadence
         self.generation = 0
         self.pending = self.recognition = self.recognition_error = None
         self.worker = Thread(target=self.recognize, name="live-recognition", daemon=True) if processor else None
@@ -277,14 +289,19 @@ class Monitor:
                 if epoch != generation:
                     process = self.processor()
                     generation = epoch
+                started = monotonic()
                 result = process(image, index)
+                del image
                 with self.condition:
-                    if epoch == self.generation and not self.stop_event.is_set():
-                        self.recognition = result
-                        self.version += 1
-                        self.condition.notify_all()
-                # Allow at most five analyses per second even on a fast machine.
-                self.stop_event.wait(.2)
+                    if epoch != self.generation or self.stop_event.is_set():
+                        continue
+                    self.recognition = result
+                    self.version += 1
+                    self.condition.notify_all()
+                # Во время паузы захват продолжает заменять единственный ожидающий кадр.
+                delay = recognition_delay(self.cadence, monotonic() - started)
+                if delay:
+                    self.stop_event.wait(delay)
         except Exception as error:
             if not isinstance(error, AeroVisionError):
                 LOG.exception("Ошибка живого распознавания")
@@ -350,6 +367,7 @@ class Monitor:
         finally:
             self.stop_event.set()
             with self.condition:
+                self.pending = self.recognition = None
                 self.condition.notify_all()
             if self.worker:
                 self.worker.join()
@@ -394,10 +412,10 @@ class MonitorSlot:
         with self.lock:
             self._check_available()
 
-    def start(self, factory, kind, *, cleanup=None, processor=None):
+    def start(self, factory, kind, *, cleanup=None, processor=None, cadence: Cadence = "balanced"):
         with self.lock:
             self._check_available()
-            self.active = Monitor(factory, kind, cleanup=cleanup, processor=processor)
+            self.active = Monitor(factory, kind, cleanup=cleanup, processor=processor, cadence=cadence)
             self.active.thread.start()
             return self.active.id
 

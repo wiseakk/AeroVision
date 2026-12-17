@@ -22,10 +22,11 @@ def check_studio(client):
         return client.request(method, url, **kwargs).raise_for_status()
 
     info = request("GET", "/api/settings").json()
-    assert info["version"] == "0.8.0" and not info["cuda_provider"]
+    assert info["version"] == "0.9.0a3" and not info["cuda_provider"]
     assert all(item["present"] for item in info["models"])
     assert "AeroVision Studio" in request("GET", "/").text
-    for name in ("studio.js", "studio-research.js", "studio-center.js", "studio.css"):
+    for name in ("studio.js", "studio-research.js", "studio-center.js", "studio.css",
+                 "player.js", "workspace.css", "workspace.js", "road.svg"):
         assert request("GET", "/static/" + name).content
     if sys.platform == "win32" and os.environ.get("AEROVISION_ALPHA_FFMPEG") == "1":
         assert info["capture_backend"] == "dshow"
@@ -48,6 +49,11 @@ def check_studio(client):
     assert frame["device"] == "cpu" and frame["observations"][0]["text"]
     clip = request("POST", "/api/process/video", params={**options, "suffix": ".avi"}, content=avi)
     assert [json.loads(row)["type"] for row in clip.text.splitlines()] == ["frame"] * 4 + ["end"]
+    player = request("POST", "/api/player", params={**options, "suffix": ".avi"}, content=avi).json()
+    assert player["count"] == 4 and player["frame"]["index"] == 0
+    session = "/api/player/" + player["id"]
+    assert request("POST", session + "/frame/3?seek=true").json()["index"] == 3
+    assert request("DELETE", session).status_code == 204
     lab = request("POST", "/api/lab/preview", json={"simulation": {"level": 0}, "processing": settings}).json()
     assert lab["baseline"]["observations"][0]["display_text"] == lab["truth"]
     crop = frame["observations"][0]["diagnostics"]["crop_original"]
@@ -111,7 +117,7 @@ def run(package, work, repeat):
                         browser = subprocess.run([edge, "--headless", "--disable-gpu", "--no-first-run",
                                                   f"--user-data-dir={work / 'browser'}", "--virtual-time-budget=5000",
                                                   "--dump-dom", url], capture_output=True, timeout=60, check=True)
-                        assert re.search(rb'id="sidebar-version"[^>]*>0.8.0<', browser.stdout), browser.stderr[-400:]
+                        assert re.search(rb'id="sidebar-version"[^>]*>0\.9\.0a3<', browser.stdout), browser.stderr[-400:]
                         print("Headless Edge loaded Studio OK")
             server = psutil.Process(process.pid)
             assert not server.children(recursive=True)

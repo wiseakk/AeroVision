@@ -6,15 +6,95 @@
   <meta name="theme-color" content="#111419">
   <title>AeroVision Studio</title>
   <link rel="stylesheet" href="/static/studio.css">
+  <link rel="stylesheet" href="/static/workspace.css">
+  <script src="/static/player.js" defer></script>
+  <script src="/static/workspace.js" defer></script>
   <script src="/static/studio.js" defer></script>
   <script src="/static/studio-research.js" defer></script>
   <script src="/static/studio-center.js" defer></script>
 </head>
 <body data-studio-mode="simple">
   <a id="skip-navigation" class="skip-navigation" href="#main-content">К содержимому</a>
-  <div class="shell">
+  <div id="workspace" class="simple-only">
+    <header class="appbar">
+      <div class="wordmark"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M1 27 14 4q2-3 4 0l13 23h-7L16 12 8 27Z"/><path d="M11 27h10l-5-9z" fill="#35b69e"/></svg>AeroVision</div>
+      <nav aria-label="Распознавание" class="modes">
+        <button data-mode="photo" aria-pressed="true"><i data-icon="photo"></i>Фото</button>
+        <button data-mode="video" aria-pressed="false"><i data-icon="film"></i>Видео</button>
+        <button data-mode="camera" aria-pressed="false"><i data-icon="camera"></i>Камера</button>
+      </nav>
+      <div class="tools">
+        <button class="icon" data-theme-button title="Сменить тему" aria-label="Сменить тему"><i data-icon="moon"></i></button>
+        <button id="open-lab" title="Режим разработчика"><i data-icon="flask"></i><span>Лаборатория</span></button>
+      </div>
+    </header>
+    <main id="stage" tabindex="-1">
+      <input id="media-file" type="file" accept="image/jpeg,image/png,image/webp,image/bmp" hidden>
+      <section id="welcome" aria-labelledby="welcome-title">
+        <div class="print" aria-hidden="true"><img src="/static/road.svg" alt=""><i data-icon="scan"></i></div>
+        <h1 id="welcome-title">Распознавание номеров</h1>
+        <p id="welcome-sub">Перетащите фото сюда или вставьте его из буфера обмена</p>
+        <div class="open-actions">
+          <button class="action" id="browse"><i data-icon="folder"></i><span>Выбрать фото</span></button>
+          <button class="outline" id="paste"><i data-icon="paste"></i>Вставить<kbd>Ctrl V</kbd></button>
+        </div>
+        <button id="example" class="link">Попробовать на примере<i data-icon="arrow"></i></button>
+        <div id="camera-tools" hidden>
+          <div class="open-actions">
+            <select id="device-list" aria-label="Камера"></select>
+            <button id="rescan" class="outline" title="Обновить список" aria-label="Обновить список"><i data-icon="refresh"></i></button>
+          </div>
+          <div class="open-actions">
+            <select id="speed" aria-label="Производительность">
+              <option value="eco">Экономичный</option><option value="balanced" selected>Сбалансированный</option><option value="max">Максимальный</option>
+            </select>
+            <button id="connect" class="action" disabled><i data-icon="play"></i>Запустить</button>
+          </div>
+        </div>
+        <p id="media-error" role="alert" hidden></p>
+      </section>
+      <section id="editor" aria-label="Просмотр" hidden>
+        <div id="viewer">
+          <div class="toolbar">
+            <i id="file-icon" data-icon="photo"></i><strong id="filename"></strong>
+            <button id="replace"><i data-icon="folder"></i><span>Другое фото</span></button>
+            <button id="clear" class="icon" title="Закрыть" aria-label="Закрыть"><i data-icon="close"></i></button>
+          </div>
+          <div id="viewport">
+            <div id="media-plane"><img id="picture" alt="Исходный кадр" draggable="false"><div id="boxes"></div></div>
+            <p id="busy" role="status" hidden></p>
+            <div id="zoom-bar">
+              <button id="zoom-out" title="Уменьшить" aria-label="Уменьшить"><i data-icon="minus"></i></button>
+              <button id="zoom-level" title="Вписать в окно">100%</button>
+              <button id="zoom-in" title="Увеличить" aria-label="Увеличить"><i data-icon="plus"></i></button>
+              <button id="fit" title="Вписать в окно" aria-label="Вписать в окно"><i data-icon="fit"></i></button>
+            </div>
+          </div>
+          <div id="transport" hidden>
+            <button id="play" class="icon" aria-label="Воспроизвести"><i data-icon="play"></i></button>
+            <button id="stop" class="icon" aria-label="Остановить" title="Остановить"><i data-icon="stop"></i></button>
+            <time id="elapsed">0:00</time><input type="range" min="0" max="1" value="0" step="0.01" id="scrub" aria-label="Перемотка"><time id="duration">0:00</time>
+          </div>
+        </div>
+        <aside id="readings">
+          <div class="toolbar"><h2>Результаты</h2><button id="copy-all" hidden><i data-icon="copy"></i>Скопировать все</button></div>
+          <p id="result-hint" role="status"></p><div id="plates"></div>
+        </aside>
+      </section>
+      <div id="drop-hint" hidden><i data-icon="folder"></i>Отпустите файл, чтобы открыть его</div>
+    </main>
+    <footer><span><i data-icon="shield"></i>Файлы остаются на вашем устройстве</span><button id="show-keys"><i data-icon="keyboard"></i>Сочетания клавиш</button></footer>
+    <dialog id="keys" aria-labelledby="keys-title">
+      <div class="toolbar"><h2 id="keys-title">Сочетания клавиш</h2><form method="dialog"><button class="icon" aria-label="Закрыть"><i data-icon="close"></i></button></form></div>
+      <dl><dt>Открыть файл</dt><dd><kbd>Ctrl O</kbd></dd><dt>Вставить фото</dt><dd><kbd>Ctrl V</kbd></dd>
+        <dt>Воспроизвести или приостановить</dt><dd><kbd>Пробел</kbd></dd><dt>Увеличить или уменьшить</dt><dd><kbd>+</kbd> <kbd>−</kbd></dd>
+        <dt>Вписать в окно</dt><dd><kbd>0</kbd></dd><dt>Закрыть файл</dt><dd><kbd>Esc</kbd></dd></dl>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+  </div>
+  <div class="shell" hidden>
     <aside class="sidebar">
-      <a class="brand" href="#overview"><span class="brand-icon" aria-hidden="true">⌖</span><span>AeroVision<small>STUDIO</small></span></a>
+      <a class="brand" href="#overview"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M1 27 14 4q2-3 4 0l13 23h-7L16 12 8 27Z"/><path d="M11 27h10l-5-9z" fill="#35b69e"/></svg><span>AeroVision<small>STUDIO</small></span></a>
       <nav aria-label="Разделы Studio">
         <a href="#overview" data-section="overview" class="developer-only"><span class="nav-icon" aria-hidden="true">⌂</span>Обзор</a>
         <a href="#fpv" data-section="fpv"><span class="nav-icon" aria-hidden="true">◉</span>FPV-монитор</a>
@@ -27,7 +107,7 @@
       <footer><span class="status-dot"></span> Локальная обработка <small id="sidebar-version">—</small></footer>
     </aside>
     <main id="main-content" tabindex="-1">
-      <header class="topbar"><span>AeroVision Studio</span><span class="breadcrumb" aria-hidden="true">/</span><strong id="section-label">Обзор</strong><span id="runtime-top" class="pill top-status developer-only">Проверка моделей</span><button type="button" class="secondary mode-control" id="developer-toggle" aria-pressed="false">Режим разработчика</button></header>
+      <header class="topbar"><span>AeroVision Studio</span><span class="breadcrumb" aria-hidden="true">/</span><strong id="section-label">Обзор</strong><span id="runtime-top" class="pill top-status developer-only">Проверка моделей</span><button class="secondary" data-theme-button aria-label="Сменить тему"><i data-icon="moon"></i></button><button type="button" class="secondary mode-control" id="developer-toggle" aria-pressed="false">К файлам</button></header>
       <div id="startup-error" class="notice error" role="alert" hidden></div>
 
       <section id="overview" class="section" aria-labelledby="overview-title" hidden>
@@ -222,6 +302,7 @@
           <article class="panel form-panel"><header><h2>Вычисление и модели</h2></header>
             <div class="fields"><label>Устройство<select id="device"><option value="auto">Автоматически</option><option value="cpu">CPU</option><option value="cuda">NVIDIA CUDA</option></select></label><label>Детектор<select id="detector"><option value="hybrid">YOLOX + геометрия</option><option value="yolox">YOLOX-tiny</option><option value="geometry">Геометрические кандидаты</option></select></label>
               <label>Порог детекции<input type="number" id="detection-threshold" min=".05" max=".95" step=".01" required></label><label>Порог OCR<input type="number" id="recognition-threshold" min="0" max="1" step=".01" required></label>
+              <label>Скорость распознавания с камеры<select id="cadence"><option value="eco">Экономичная</option><option value="balanced">Сбалансированная</option><option value="max">Максимальная</option></select></label>
               <ul id="models" class="models"></ul><button type="button" class="secondary" id="check-models">Проверить файлы моделей</button></div>
           </article>
           <article class="panel form-panel"><header><h2>Enhance и Fusion</h2></header><div class="fields check-list">

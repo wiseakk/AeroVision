@@ -49,7 +49,7 @@ def stage(app, lock="requirements/windows.txt"):
     files.update(f"models/{name}" for name in ("eslav.onnx", "eslav.yml", "plate_yolox_tiny_640.onnx",
                                                "YOLOX-LICENSE.txt", "YOLOX-NOTICE.txt"))
     tracked = subprocess.check_output(["git", "ls-files", "aerovision"], cwd=ROOT, text=True)
-    files.update(name for name in tracked.splitlines() if name.endswith((".py", ".js", ".css", ".html")))
+    files.update(name for name in tracked.splitlines() if name.endswith((".py", ".js", ".css", ".html", ".svg")))
     for name in sorted(files):
         target = app / name
         target.parent.mkdir(exist_ok=True, parents=True)

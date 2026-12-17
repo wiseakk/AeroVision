@@ -60,7 +60,16 @@ class GeometryDetector:
         gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         height, width = gray.shape
         blurred = cv2.GaussianBlur(gray, (3, 3), 0)
-        cutoff = max(120, min(200, int(np.percentile(blurred, 88)) + 12))
+        if compact:
+            background, highlight = np.percentile(blurred, (88, 99))
+        else:
+            background = np.percentile(blurred, 88)
+        cutoff = max(120, min(200, int(background) + 12))
+        if compact and highlight < 120:
+            # In underexposed frames even the white card may fall below 120.
+            # Leave headroom for noise on the card. Local contrast, shape and
+            # OCR acceptance checks below remain independent of this mask.
+            cutoff = max(55, min(int(highlight * .87), int(background) + 12))
         mask = cv2.threshold(blurred, cutoff, 255, cv2.THRESH_BINARY)[1]
         kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (7, 3))
         mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)

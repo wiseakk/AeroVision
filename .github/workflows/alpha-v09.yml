@@ -1,4 +1,4 @@
-name: AeroVision 0.9 Alpha 2 snapshots
+name: AeroVision 0.9 Alpha 3 snapshots
 on:
   push:
     branches: [develop/v0.9]
@@ -10,7 +10,7 @@ env:
   AEROVISION_ALPHA_FFMPEG: "1"
 
 concurrency:
-  group: aerovision-alpha-0.9.0a2
+  group: aerovision-alpha-0.9.0a3
   cancel-in-progress: true
 
 jobs:
@@ -97,14 +97,14 @@ jobs:
         run: python -m scripts.alpha_snapshot collect windows
       - uses: actions/upload-artifact@v4
         with:
-          name: AeroVision-0.9-Alpha2-Windows-x64
+          name: AeroVision-0.9-Alpha3-Windows-x64
           path: alpha-out/
           if-no-files-found: error
           compression-level: 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: AeroVision-0.9-Alpha2-Windows-logs
+          name: AeroVision-0.9-Alpha3-Windows-logs
           path: alpha-windows-*.log
           if-no-files-found: warn
 
@@ -150,14 +150,14 @@ jobs:
           python -m scripts.alpha_snapshot collect linux
       - uses: actions/upload-artifact@v4
         with:
-          name: AeroVision-0.9-Alpha2-Linux-x64
+          name: AeroVision-0.9-Alpha3-Linux-x64
           path: alpha-out/
           if-no-files-found: error
           compression-level: 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: AeroVision-0.9-Alpha2-Linux-logs
+          name: AeroVision-0.9-Alpha3-Linux-logs
           path: alpha-linux-*.log
           if-no-files-found: warn
 
@@ -205,13 +205,13 @@ jobs:
           python -m scripts.alpha_snapshot collect macos
       - uses: actions/upload-artifact@v4
         with:
-          name: AeroVision-0.9-Alpha2-macOS-Intel-x64
+          name: AeroVision-0.9-Alpha3-macOS-Intel-x64
           path: alpha-out/
           if-no-files-found: error
           compression-level: 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: AeroVision-0.9-Alpha2-macOS-Intel-logs
+          name: AeroVision-0.9-Alpha3-macOS-Intel-logs
           path: alpha-macos-*.log
           if-no-files-found: warn
