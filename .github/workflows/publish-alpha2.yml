@@ -48,13 +48,18 @@ jobs:
           prefix=AeroVision-0.9.0-Alpha.2
           collect() {
             local name="$1" dir="$2"; shift 2
+            printf 'Checking %s\n' "$name"
             gh run download "$BUILD_RUN" --name "$name" --dir "$dir"
-            test "$(head -n 1 "$dir/SOURCE-COMMIT.txt")" = "$BUILD_SHA"
+            if [[ "$(head -n 1 "$dir/SOURCE-COMMIT.txt" | tr -d '\r')" != "$BUILD_SHA" ]]; then
+              echo "Artifact source commit does not match" >&2
+              exit 1
+            fi
+            tr -d '\r' < "$dir/SHA256SUMS.txt" > "$dir/checksums-unix.txt"
             printf '%s\n' "$@" | sort > expected
-            (cd "$dir" && awk 'NF != 2 || length($1) != 64 || $1 !~ /^[0-9a-f]+$/ {exit 1} {print $2}' SHA256SUMS.txt) > manifest-names
+            (cd "$dir" && awk 'NF != 2 || length($1) != 64 || $1 !~ /^[0-9a-f]+$/ {exit 1} {print $2}' checksums-unix.txt) > manifest-names
             sort manifest-names > actual
             diff -u expected actual
-            (cd "$dir" && sha256sum --strict -c SHA256SUMS.txt)
+            (cd "$dir" && sha256sum --strict -c checksums-unix.txt)
             for filename in "$@"; do cp -- "$dir/$filename" "assets/$filename"; done
           }
           collect AeroVision-0.9-Alpha2-Windows-x64 windows "$prefix-Windows-x64-CPU-Portable.zip" "$prefix-Windows-x64-Setup.exe"
