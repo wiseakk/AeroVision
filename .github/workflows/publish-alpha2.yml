@@ -1,0 +1,88 @@
+name: Publish AeroVision 0.9.0-alpha.2
+on:
+  push:
+    branches: [develop/v0.9]
+    paths: ['.github/workflows/publish-alpha2.yml']
+
+permissions: {}
+concurrency:
+  group: publish-aerovision-v0.9.0-alpha.2
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'wiseakk/AeroVision' && github.ref == 'refs/heads/develop/v0.9'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_REPO: wiseakk/AeroVision
+      GH_TOKEN: ${{ github.token }}
+      TAG: v0.9.0-alpha.2
+      BUILD_RUN: '50068407572'
+      BUILD_SHA: 2a485d601aac070b3608ab4ec9cac24ade2ff343
+    steps:
+      - name: Require the successful build, exact commit and a new release
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN" |
+            jq -e --arg sha "$BUILD_SHA" '.head_sha == $sha and .head_branch == "develop/v0.9" and .path == ".github/workflows/alpha-v09.yml" and .status == "completed" and .conclusion == "success"'
+          gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN/jobs?filter=latest" |
+            jq -e '[.jobs[] | select(.conclusion == "success") | .name] | sort == ["linux","macos-intel","windows"]'
+          gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[].tag_name' > existing-releases
+          ! grep -Fxq "$TAG" existing-releases || { echo "Refusing to overwrite an existing release" >&2; exit 1; }
+          set +e
+          git ls-remote --exit-code "https://github.com/$GH_REPO.git" "refs/tags/$TAG"
+          rc=$?
+          set -e
+          test "$rc" = 2 || { echo "Tag exists or tag check failed" >&2; exit 1; }
+
+      - name: Collect and verify original CI artifacts without running them
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p assets
+          prefix=AeroVision-0.9.0-Alpha.2
+          collect() {
+            local name="$1" dir="$2"; shift 2
+            gh run download "$BUILD_RUN" --name "$name" --dir "$dir"
+            test "$(head -n 1 "$dir/SOURCE-COMMIT.txt")" = "$BUILD_SHA"
+            printf '%s\n' "$@" | sort > expected
+            (cd "$dir" && awk 'NF != 2 || length($1) != 64 || $1 !~ /^[0-9a-f]+$/ {exit 1} {print $2}' SHA256SUMS.txt) > manifest-names
+            sort manifest-names > actual
+            diff -u expected actual
+            (cd "$dir" && sha256sum --strict -c SHA256SUMS.txt)
+            for filename in "$@"; do cp -- "$dir/$filename" "assets/$filename"; done
+          }
+          collect AeroVision-0.9-Alpha2-Windows-x64 windows "$prefix-Windows-x64-CPU-Portable.zip" "$prefix-Windows-x64-Setup.exe"
+          collect AeroVision-0.9-Alpha2-Linux-x64 linux "$prefix-Linux-x64-CPU-Portable.tar.gz"
+          collect AeroVision-0.9-Alpha2-macOS-Intel-x64 mac "$prefix-macOS-Intel-CPU-Portable.zip"
+          gh api "repos/$GH_REPO/contents/docs/RELEASE_ALPHA2.md?ref=$GITHUB_SHA" --jq '.content' |
+            base64 --decode > assets/START_HERE.md
+          test -s assets/START_HERE.md
+          printf '%s\nBuild run: %s\n' "$BUILD_SHA" "$BUILD_RUN" > assets/SOURCE-COMMIT.txt
+          (cd assets && LC_ALL=C sha256sum -- *.zip *.tar.gz *.exe START_HERE.md SOURCE-COMMIT.txt > SHA256SUMS.txt &&
+            sha256sum --strict -c SHA256SUMS.txt)
+
+      - name: Publish only this prerelease after verifying uploaded bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release create "$TAG" assets/* --target "$BUILD_SHA" --draft --prerelease --latest=false \
+            --title 'AeroVision 0.9.0-alpha.2' --notes-file assets/START_HERE.md
+          gh release view "$TAG" --json isDraft,isPrerelease,targetCommitish --jq . |
+            jq -e --arg sha "$BUILD_SHA" '.isDraft and .isPrerelease and .targetCommitish == $sha'
+          gh release download "$TAG" --dir verified
+          diff -u assets/SHA256SUMS.txt verified/SHA256SUMS.txt
+          (cd verified && sha256sum --strict -c SHA256SUMS.txt)
+          gh release edit "$TAG" --draft=false --prerelease --latest=false
+          gh release view "$TAG" --json url,isDraft,isPrerelease --jq . | jq -e '(.isDraft | not) and .isPrerelease'
+          for attempt in 1 2 3 4 5; do
+            if git ls-remote --exit-code "https://github.com/$GH_REPO.git" "refs/tags/$TAG" |
+              awk -v sha="$BUILD_SHA" '$1 == sha {ok=1} END {exit !ok}'; then exit 0; fi
+            sleep 2
+          done
+          exit 1
