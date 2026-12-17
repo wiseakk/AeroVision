@@ -21,8 +21,7 @@ py="$package/runtime/bin/python3.13"
 "$py" -I -m pip --isolated install --disable-pip-version-check --no-compile --require-hashes --only-binary=:all: -r requirements/macos-intel.txt
 "$py" -I -m pip --isolated check
 
-# fetch_models.sh uses GNU sha256sum and mktemp.
-PATH="$(brew --prefix coreutils)/libexec/gnubin:$PATH" bash scripts/fetch_models.sh
+bash scripts/fetch_models.sh
 "$py" -E -s -B - "$package/app" <<'PY'
 from pathlib import Path
 import sys

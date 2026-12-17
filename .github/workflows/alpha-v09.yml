@@ -164,8 +164,6 @@ jobs:
   macos-intel:
     runs-on: macos-15-intel
     timeout-minutes: 40
-    env:
-      HOMEBREW_NO_AUTO_UPDATE: '1'
     steps:
       - uses: actions/checkout@v4
         with:
@@ -180,13 +178,12 @@ jobs:
         shell: bash
         run: |
           test "$(uname -sm)" = 'Darwin x86_64'
-          brew list --versions coreutils || brew install coreutils
           python -m pip install --require-hashes --only-binary=:all: -r requirements/macos-intel.txt
           python -m pip check
       - name: Run source tests on Intel macOS
         shell: bash
         run: |
-          PATH="$(brew --prefix coreutils)/libexec/gnubin:$PATH" bash scripts/fetch_models.sh
+          bash scripts/fetch_models.sh
           mkdir -p exports/ocr-training
           cp packaging/windows/ocr/compact-ocr.* exports/ocr-training/
           python -m unittest discover -s tests -v 2>&1 | tee alpha-macos-tests.log
