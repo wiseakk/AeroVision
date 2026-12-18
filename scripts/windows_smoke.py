@@ -17,12 +17,15 @@ import httpx
 import psutil
 
 
+EXPECTED_VERSION = "0.9.0a4"
+
+
 def check_studio(client):
     def request(method, url, **kwargs):
         return client.request(method, url, **kwargs).raise_for_status()
 
     info = request("GET", "/api/settings").json()
-    assert info["version"] == "0.9.0a4" and not info["cuda_provider"]
+    assert info["version"] == EXPECTED_VERSION and not info["cuda_provider"]
     assert all(item["present"] for item in info["models"])
     assert "AeroVision Studio" in request("GET", "/").text
     for name in ("studio.js", "studio-research.js", "studio-center.js", "studio.css",
@@ -117,7 +120,9 @@ def run(package, work, repeat):
                         browser = subprocess.run([edge, "--headless", "--disable-gpu", "--no-first-run",
                                                   f"--user-data-dir={work / 'browser'}", "--virtual-time-budget=5000",
                                                   "--dump-dom", url], capture_output=True, timeout=60, check=True)
-                        assert re.search(rb'id="sidebar-version"[^>]*>0\.9\.0a3<', browser.stdout), browser.stderr[-400:]
+                        version = re.escape(EXPECTED_VERSION.encode("ascii"))
+                        pattern = rb'id="sidebar-version"[^>]*>' + version + b"<"
+                        assert re.search(pattern, browser.stdout), browser.stderr[-400:]
                         print("Headless Edge loaded Studio OK")
             server = psutil.Process(process.pid)
             assert not server.children(recursive=True)
