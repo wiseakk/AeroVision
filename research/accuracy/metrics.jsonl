@@ -1,0 +1,4 @@
+{"epoch": 0, "validation_raw_exact": [0, 0], "per_layout": 240, "seed": 691040, "device": "NVIDIA GeForce RTX 4070", "lr": 0.0015, "batch_size": 128}
+{"epoch": 1, "validation_raw_exact": [227, 217], "per_layout": 240, "seed": 691040, "device": "NVIDIA GeForce RTX 4070", "lr": 0.0015, "batch_size": 128}
+{"epoch": 2, "validation_raw_exact": [236, 235], "per_layout": 240, "seed": 691040, "device": "NVIDIA GeForce RTX 4070", "lr": 0.0015, "batch_size": 128}
+{"epoch": 3, "validation_raw_exact": [237, 236], "per_layout": 240, "seed": 691040, "device": "NVIDIA GeForce RTX 4070", "lr": 0.0015, "batch_size": 128}
