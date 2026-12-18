@@ -63,3 +63,19 @@ class ReadingTests(unittest.TestCase):
             net.assert_not_called()
         with patch("aerovision.compact.predict", side_effect=[ok, ("A102BC777", .98, .99), ok]):
             self.assertIs(retry(None, frame, box, crop, refused, .55), refused)
+
+    def test_motion_retry_needs_original_and_two_scales(self):
+        from unittest.mock import patch
+        import numpy as np
+        from aerovision.compact import motion_retry
+        from aerovision.domain import Reading
+        crop = np.zeros((32, 160, 3), np.uint8)
+        refused = Reading("A1", None, .8, .9, "format")
+        good = ("A101BC777", .92, .99)
+        other = ("A102BC777", .96, .99)
+        with patch("aerovision.compact.predict", return_value=good):
+            result = motion_retry(None, crop, crop, refused, .55)
+            self.assertEqual(result.text, good[0])
+        for answers in ([good, other], [good,good,other,other], [good,("",0.,0.)]):
+            with patch("aerovision.compact.predict", side_effect=answers):
+                self.assertIs(motion_retry(None,crop,crop,refused,.55),refused)
