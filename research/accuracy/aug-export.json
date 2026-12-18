@@ -1,0 +1,1 @@
+{"epoch": 6, "validation_raw_exact": [229, 229], "torch": "2.15.0+cu132", "onnxruntime": "1.30.0", "max_abs": 2.09808349609375e-05, "checkpoint": "0986f85e7dcc88fd22ebacb12a036d72bfd7bfa05bd7377106159f5ab1dead21", "onnx": "5553131cf215686afb425042457ed382144d05777ee09c67e360ad8438f6449b"}
