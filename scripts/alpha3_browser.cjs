@@ -40,6 +40,11 @@ async function layout(page, selectors) {
   assert.deepEqual(problems, [], JSON.stringify({size: page.viewportSize(), problems}));
 }
 
+async function screenshot(page, name) {
+  const folder = process.env.AEROVISION_SCREENSHOTS;
+  if (folder) await page.screenshot({path: path.join(folder, name + ".png"), animations: "disabled"});
+}
+
 async function themes(page) {
   const {width, height} = page.viewportSize();
   const colors = new Set();
@@ -48,10 +53,12 @@ async function themes(page) {
     assert.equal(await page.locator("html").getAttribute("data-theme"), theme);
     colors.add(await page.locator("#welcome-title").evaluate(title => getComputedStyle(title).color));
     await layout(page, ["#browse", "#paste", "#example", "#open-lab"]);
+    if (theme === "light") await screenshot(page, "start-" + width);
     await choose(page, "single.png");
     await rendered(page);
     assert.deepEqual(await page.locator("#plates strong").allTextContents(), [first]);
     await layout(page, ["#picture", "#zoom-in", "#clear", ".copy-one", ".crop-button"]);
+    if (theme === "light") await screenshot(page, "photo-" + width);
     await page.locator("#clear").click();
     console.log("OK", width + "×" + height, theme, "фото");
   }
@@ -167,9 +174,16 @@ async function video(page) {
   await play.click();
   assert.equal(await play.getAttribute("aria-label"), "Воспроизвести");
   assert.ok(await src() !== start, "После запуска кадр должен смениться");
-  await scrub.fill("2");
+  // Запросы второй и третьей позиции приходят до ответа на первую.
+  await scrub.evaluate(bar => {
+    for (const value of [3, 1, 2]) {
+      bar.value = value;
+      bar.dispatchEvent(new Event("input"));
+    }
+  });
   await page.locator("#busy").waitFor({state: "hidden"});
   assert.equal(await page.locator("#elapsed").innerText(), "0:02");
+  await screenshot(page, "video-" + page.viewportSize().width);
   await page.locator("#stop").click();
   await page.locator("#busy").waitFor({state: "hidden"});
   assert.equal(await scrub.inputValue(), "0");
@@ -185,6 +199,85 @@ async function video(page) {
   await page.locator("#clear").click();
   assert.equal((await closed).status(), 204);
   console.log("OK AVI, пауза, перемотка, остановка, повтор, закрытие");
+}
+
+async function rapidSwitch(page) {
+  // Декодер уже открыт, но ответ с идентификатором ещё не попал в Studio.
+  let notify, release;
+  const opened = new Promise(resolve => { notify = resolve; });
+  const held = new Promise(resolve => { release = resolve; });
+  await page.route("**/api/player?*", async route => {
+    const response = await route.fetch();
+    notify((await response.json()).id);
+    await held;
+    await route.fulfill({response});
+  }, {times: 1});
+  await choose(page, "sample.avi");
+  const id = await opened;
+  const closed = page.waitForResponse(r => r.url().endsWith("/api/player/" + id) && r.request().method() === "DELETE");
+  await page.locator('[data-mode="photo"]').click();
+  release();
+  assert.equal((await closed).status(), 204);
+  await choose(page, "single.png");
+  await rendered(page);
+  assert.deepEqual(await page.locator("#plates strong").allTextContents(), [first]);
+  const check = await page.request.post(origin + "/api/player/" + id + "/keepalive");
+  assert.equal(check.status(), 410);
+  const chooser = page.waitForEvent("filechooser");
+  await page.locator("#replace").click();
+  await (await chooser).setFiles(file("empty.png"));
+  await page.locator("#result-hint").getByText("Номера не найдены").waitFor();
+  assert.equal(await page.locator("#plates strong, .outline-box").count(), 0);
+  await page.locator("#clear").click();
+
+  // Слот захвата занят учебным AVI до получения DELETE от первой камеры.
+  await page.route("**/api/devices", route => route.fulfill({json: [
+    {label: "Учебная камера", path: "test", streamable: true},
+  ]}));
+  let ready, resume, starts = 0;
+  const started = new Promise(resolve => { ready = resolve; });
+  const waiting = new Promise(resolve => { resume = resolve; });
+  await page.route("**/api/fpv/device", async route => {
+    starts++;
+    const response = await page.request.post(origin + "/api/fpv/replay?loop=true", {
+      data: readFileSync(file("sample.avi")),
+    });
+    if (starts === 1) {
+      ready((await response.json()).id);
+      await waiting;
+    }
+    await route.fulfill({response});
+  });
+  const camera = page.locator('[data-mode="camera"]');
+  let delayed;
+  await page.route("**/api/devices", route => { delayed = route; }, {times: 1});
+  const scan = page.waitForRequest("**/api/devices");
+  await camera.click();
+  await scan;
+  await page.locator("#rescan").click();
+  await page.locator("#connect:enabled").waitFor();
+  await delayed.fulfill({json: []});
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  assert.equal(await page.locator("#device-list").inputValue(), "test");
+  await page.locator("#connect").click();
+  const old = await started;
+  await page.locator('[data-mode="video"]').click();
+  await camera.click();
+  await page.locator("#connect").click();
+  const deleted = page.waitForResponse(r => r.url().endsWith("/api/fpv/session/" + old) && r.request().method() === "DELETE");
+  const restarted = page.waitForRequest("**/api/fpv/device");
+  assert.equal(starts, 1);
+  resume();
+  assert.equal((await (await deleted).json()).stopped, true);
+  const next = await (await restarted).response();
+  assert.equal(next.status(), 200);
+  const nextId = (await next.json()).id;
+  const stopped = page.waitForResponse(r => r.url().endsWith("/api/fpv/session/" + nextId) && r.request().method() === "DELETE");
+  await page.locator('[data-mode="photo"]').click();
+  assert.equal((await (await stopped).json()).stopped, true);
+  await page.unroute("**/api/devices");
+  await page.unroute("**/api/fpv/device");
+  console.log("OK отмена открытия видео, переход к фото, повторный запуск камеры через AVI");
 }
 
 async function replay(page) {
@@ -258,7 +351,10 @@ async function main() {
         await cancel(page);
       }
       await video(page);
-      if (width === 1366) await replay(page);
+      if (width === 1366) {
+        await rapidSwitch(page);
+        await replay(page);
+      }
       await page.close();
       assert.deepEqual(errors, []);
     }

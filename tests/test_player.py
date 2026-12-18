@@ -4,6 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import MagicMock, patch
+from uuid import uuid4
 
 import cv2
 import httpx
@@ -24,6 +25,20 @@ class VideoPlayerTest(unittest.IsolatedAsyncioTestCase):
         await self.enterAsyncContext(app.router.lifespan_context(app))
         self.client = await self.enterAsyncContext(httpx.AsyncClient(
             base_url="http://testserver", transport=httpx.ASGITransport(app=app)))
+
+    async def test_close_while_uploading_prevents_decoder_start(self):
+        identity = uuid4().hex
+
+        async def chunks():
+            yield b"first"
+            response = await self.client.delete("/api/player/" + identity)
+            self.assertEqual(response.status_code, 204)
+            yield b"last"
+
+        with patch("aerovision.player.open_video") as open_video:
+            response = await self.client.post("/api/player?session_id=" + identity, content=chunks())
+        self.assertEqual(response.status_code, 409)
+        open_video.assert_not_called()
 
     async def test_native_mjpeg_times_start_at_zero_and_follow_seeks(self):
         path = self.root / "native.avi"

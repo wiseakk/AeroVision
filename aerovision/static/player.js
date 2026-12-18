@@ -52,6 +52,12 @@ window.createPlayer = function createPlayer({onFrame, onState, onError, onNotice
     report();
     const suffix = file.name.match(/\.[a-z0-9]{1,6}$/i)?.[0] || "";
     const query = new URLSearchParams({suffix, options: JSON.stringify(processing || {})});
+    // Закрытие во время загрузки отменяет и уже созданный на сервере сеанс.
+    if (crypto.randomUUID) {
+      const id = crypto.randomUUID().replaceAll("-", "");
+      query.set("session_id", id);
+      current.url = "/api/player/" + id;
+    }
     const {signal} = current.controller;
     try {
       const data = await post("/api/player?" + query, signal, file);

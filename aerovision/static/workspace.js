@@ -281,22 +281,26 @@ window.setupWorkspace = function setupWorkspace() {
     if (state.duration) busy(state.loading ? "Переходим к кадру…" : "");
   }
 
+  let scan = 0;
   async function listCameras() {
-    const current = generation;
+    const current = generation, requestId = ++scan;
     $("media-error").hidden = true;
     $("connect").disabled = true;
     const select = $("device-list");
     select.replaceChildren(new Option("Поиск камер…",""));
     try {
       const rows = await (await request("/api/devices")).json();
-      if (current !== generation) return;
+      if (current !== generation || requestId !== scan) return;
       select.replaceChildren(...rows.filter(d => d.streamable && !d.error).map(d => new Option(d.label, d.path)));
       if (!select.length) select.append(new Option("Камеры не найдены", ""));
       $("connect").disabled = !select.value;
-    } catch { select.replaceChildren(new Option("Не удалось получить список", "")); }
+    } catch {
+      if (current === generation && requestId === scan)
+        select.replaceChildren(new Option("Не удалось получить список", ""));
+    }
   }
 
-  async function startCamera() {
+  async function startCamera(previousSession) {
     const camera = {...settings.camera};
     if (defaults.capture_backend !== "v4l2") camera.fourcc = "AUTO";
     const select = $("device-list");
@@ -305,6 +309,9 @@ window.setupWorkspace = function setupWorkspace() {
     const {signal} = task;
     let url, version = -1, index = 0, previous;
     try {
+      // Общий слот освобождается только после DELETE, даже если POST ещё в пути.
+      await previousSession;
+      if (signal.aborted) return;
       const data = await (await request("/api/fpv/device", post({path: select.value, camera,
         processing: {...processing(), cadence: $("speed").value}}))).json();
       url = "/api/fpv/session/" + data.id;
@@ -339,7 +346,8 @@ window.setupWorkspace = function setupWorkspace() {
   $("browse").onclick = $("replace").onclick = pick;
   $("media-file").onchange = e => load(e.target.files[0]);
   $("clear").onclick = clear;
-  $("connect").onclick = startCamera;
+  let cameraSession;
+  $("connect").onclick = () => { cameraSession = startCamera(cameraSession); };
   $("rescan").onclick = listCameras;
   $("speed").value = settings.processing.cadence || "balanced";
   document.querySelector('[data-mode="camera"]').hidden = !defaults.capabilities.live_recognition;

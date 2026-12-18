@@ -13,7 +13,7 @@ from uuid import uuid4
 import anyio
 import cv2
 from fastapi import APIRouter, HTTPException, Request, Response
-from pydantic import Field, ValidationError
+from pydantic import UUID4, Field, ValidationError
 
 from .capture import open_video
 from .config import ProcessingOptions, Settings
@@ -31,8 +31,8 @@ class Player:
     resources: ExitStack
 
     def __init__(self, path: Path, resources: ExitStack, models: Path,
-                 processing: ProcessingOptions, result_payload):
-        self.identity = uuid4().hex
+                 processing: ProcessingOptions, result_payload, identity: str):
+        self.identity = identity
         self.capture = resources.enter_context(open_video(path))
         self.fps = self.capture.get(cv2.CAP_PROP_FPS)
         count = self.capture.get(cv2.CAP_PROP_FRAME_COUNT)
@@ -121,13 +121,15 @@ def router(settings: Settings, result_payload):
 
     @routes.post("")
     async def open_file(request: Request, response: Response,
-                        options: Annotated[str | None, Field(max_length=4000)] = None, suffix: str = ""):
+                        options: Annotated[str | None, Field(max_length=4000)] = None, suffix: str = "",
+                        session_id: UUID4 | None = None):
         nonlocal current, latest_upload
         try:
             processing = ProcessingOptions.model_validate_json(options) if options else settings.processing
         except ValidationError as error:
             raise HTTPException(422, "Некорректные параметры обработки.") from error
-        token = latest_upload = object()
+        # Studio может закрыть видео ещё до доставки ответа с первым кадром.
+        token = latest_upload = (session_id or uuid4()).hex
         response.headers["Cache-Control"] = "no-store"
         with ExitStack() as resources:
             folder = resources.enter_context(TemporaryDirectory(prefix="aerovision-player-"))
@@ -135,13 +137,13 @@ def router(settings: Settings, result_payload):
             path = Path(folder) / ("video" + extension)
             await store_upload(request, path, settings.max_upload_mib * 1024**2)
             async with lock:
-                if token is not latest_upload:
+                if token != latest_upload:
                     raise HTTPException(409, "Выбрано другое видео.")
                 await close_current()
                 player = await anyio.to_thread.run_sync(
-                    Player, path, resources, settings.model_dir, processing, result_payload)
+                    Player, path, resources, settings.model_dir, processing, result_payload, token)
                 preview = await anyio.to_thread.run_sync(player.frame, 0)
-                if await request.is_disconnected():
+                if await request.is_disconnected() or token != latest_upload:
                     raise HTTPException(409, "Загрузка отменена.")
                 player.resources = resources.pop_all()
                 current = player
@@ -165,6 +167,9 @@ def router(settings: Settings, result_payload):
 
     @routes.delete("/{identity}", status_code=204)
     async def close(identity: str):
+        nonlocal latest_upload
+        if identity == latest_upload:
+            latest_upload = None
         async with lock:
             if current and current.identity == identity:
                 await close_current()
