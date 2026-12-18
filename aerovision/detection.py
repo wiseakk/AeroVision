@@ -118,8 +118,9 @@ class HybridDetector:
 
     def detect(self, frame: Frame, threshold: float, *,
                compact: list[Detection] | None = None) -> list[Detection]:
-        # At the default threshold, allow weak compact proposals only with two
-        # distinct text bands. Preserve explicitly configured thresholds.
+        # Default Studio mode can corroborate a weak neural proposal with
+        # an independent contour or two separate text bands. Custom thresholds
+        # and lab runs keep the original detector semantics.
         fallback = compact is not None and threshold == .30
         neural = self.neural.detect(frame, .05 if fallback else threshold)
         geometry = self.geometry.detect(frame, threshold)
@@ -128,14 +129,21 @@ class HybridDetector:
         for detection in neural:
             if fallback and detection.score < threshold:
                 x1, y1, x2, y2 = detection.box
-                if (type1a_fields(frame[y1:y2, x1:x2]) is None
-                        and not any(intersection_over_union(g.box, detection.box) >= .55 for g in compact)):
+                match = max(compact, key=lambda g: intersection_over_union(g.box, detection.box), default=None)
+                if match and intersection_over_union(match.box, detection.box) >= .50:
+                    if all(intersection_over_union(match.box, old.box) < .50 for old in detections):
+                        detections.append(Detection(match.box, detection.score, "YOLOX + две строки"))
                     continue
-                detections.append(Detection(detection.box, detection.score, "YOLOX + две строки"))
-                continue
+                if type1a_fields(frame[y1:y2, x1:x2]) is not None:
+                    detections.append(Detection(detection.box, detection.score, "YOLOX + две строки"))
+                    continue
+                if detection.score < .10:
+                    continue
             matches = [(intersection_over_union(detection.box, candidate.box), index)
                        for index, candidate in enumerate(geometry) if index not in used]
             overlap, index = max(matches, default=(0.0, -1))
+            if fallback and detection.score < threshold and overlap < .70:
+                continue
             if overlap >= 0.55:
                 candidate = geometry[index]
                 used.add(index)

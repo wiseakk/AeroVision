@@ -20,3 +20,26 @@ class CompactProposalTests(unittest.TestCase):
         self.assertEqual((hit.box, hit.score), (box.box, box.score))
         neural.detect.side_effect = lambda frame, t: []
         self.assertEqual(detector.detect(mock_plate(), .30, compact=[box]), [])
+
+class ReadingTests(unittest.TestCase):
+    def test_no_positional_replacement_without_independent_decoding(self):
+        from unittest.mock import patch
+        from aerovision.compact import resolve
+        from aerovision.domain import Reading
+        crop = mock_plate()
+        rejected = Reading("A1O1 BC77", None, .99, .9, "format")
+        for value, expected in (("A1O1BC77", None), ("A101BC77", "A101BC77"), ("A1?1BC77", None)):
+            with patch("aerovision.compact.predict", return_value=(value,.68,.94)):
+                result = resolve(None,crop,crop,rejected,rejected,rejected,.55)
+            self.assertEqual(result.text, expected)
+
+    def test_two_confident_different_readings_are_not_accepted(self):
+        from unittest.mock import patch
+        from aerovision.compact import resolve
+        from aerovision.domain import Reading
+        crop = mock_plate()
+        old = Reading("A101 BC77", "A101BC77", .99, .9)
+        with patch("aerovision.compact.predict", return_value=("A102BC77",.96,.98)):
+            result = resolve(None,crop,crop,old,old,old,.55)
+        self.assertIsNone(result.text)
+        self.assertEqual(result.reason,"conflict")

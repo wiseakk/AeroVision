@@ -62,7 +62,7 @@ def score(case, observations, oracle, compact):
     return c
 
 
-def evaluate(engine, args, compact):
+def evaluate(engine, args, compact, seen):
     reader = engine.recognizer.read_type1a if compact else engine.recognizer.read
     totals = defaultdict(Counter)
     timing = []
@@ -75,13 +75,23 @@ def evaluate(engine, args, compact):
     else:
         cases = (scene(row,compact) for row in rows)
     for i, case in enumerate(cases):
-        digest.update(case.frame.tobytes())
+        pixels = case.frame.tobytes()
+        if seen is not None:
+            fingerprint = sha256(pixels).hexdigest()
+            if fingerprint in seen:
+                raise ValueError("Repeated frame in test or overlap with development data")
+            seen.add(fingerprint)
+        digest.update(pixels)
         result = engine.process(case.frame, allow_type1a=True, diagnostics=args.diagnostics)
         if engine.device != args.device:
             raise RuntimeError(engine.notes)
         if case.text and i >= 3:
             timing.append(result.latency_ms)
         oracle = reader(case.oracle, 1., engine.options.recognition_threshold) if case.text else None
+        if case.text and getattr(engine, "verifier", None) is not None:
+            from aerovision.compact import resolve
+            oracle = resolve(engine.verifier, case.oracle, case.oracle, oracle, oracle, oracle,
+                             engine.options.recognition_threshold)
         stats = score(case, result.observations, oracle, compact)
         for group in ("all", case.bucket):
             totals[group].update(stats)
@@ -103,8 +113,18 @@ def main():
     ROOT.mkdir(exist_ok=True,parents=True)
     engine = Pipeline(Path("models"), ProcessingOptions(device=args.device, detection_threshold=args.threshold))
     results = dict(options=vars(args))
+    seen = None
+    if args.split == "test":
+        if args.archived or args.diagnostics:
+            parser.error("Use the frozen full-frame pipeline for test")
+        seen = set()
+        for label in ("1","1A"):
+            with np.load(ROOT/f"train-{label}.npz") as train:
+                seen.update(train["hashes"])
+            for row in records("validation",label=="1A"):
+                seen.add(sha256(scene(row,label=="1A").frame.tobytes()).hexdigest())
     for compact, label in ((False,"1"), (True,"1A")):
-        results[label] = evaluate(engine,args,compact)
+        results[label] = evaluate(engine,args,compact,seen)
         print(label, results[label]["counts"]["all"], flush=True)
         (ROOT/(args.name+".json")).write_text(json.dumps(results,indent=2))
 
