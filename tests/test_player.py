@@ -25,6 +25,28 @@ class VideoPlayerTest(unittest.IsolatedAsyncioTestCase):
         self.client = await self.enterAsyncContext(httpx.AsyncClient(
             base_url="http://testserver", transport=httpx.ASGITransport(app=app)))
 
+    async def test_native_mjpeg_times_start_at_zero_and_follow_seeks(self):
+        path = self.root / "native.avi"
+        writer = cv2.VideoWriter(str(path), cv2.CAP_OPENCV_MJPEG, cv2.VideoWriter_fourcc(*"MJPG"),
+                                 5, (160, 120))
+        if not writer.isOpened():
+            self.skipTest("Нет встроенного кодировщика MJPEG")
+        try:
+            for value in (20, 85, 145, 210):
+                writer.write(np.full((120, 160, 3), value, np.uint8))
+        finally:
+            writer.release()
+
+        with patch("aerovision.capture.file_capture",
+                   lambda file: cv2.VideoCapture(str(file), cv2.CAP_OPENCV_MJPEG)):
+            opened = await self.client.post("/api/player?suffix=.avi", content=path.read_bytes())
+        data = opened.json()
+        self.assertEqual(data["frame"]["pts_ms"], 0)
+        for index in (1, 3, 0):
+            frame = (await self.client.post(f"/api/player/{data['id']}/frame/{index}?seek=true")).json()
+            self.assertEqual(frame["pts_ms"], 200 * index)
+            self.assertFalse(frame["variable_rate"])
+
     async def test_preview_fusion_seek_and_close(self):
         path = self.root / "sample.avi"
         samples = list(sequence(SimulationOptions(level=0, frames=4)))
