@@ -20,7 +20,7 @@ def load(*splits):
     texts = np.concatenate([p["texts"] for p in parts])
     ids = torch.zeros(len(texts),9,dtype=torch.long)
     for i, text in enumerate(texts):
-        ids[i,:len(text)] = torch.tensor([ENCODE[a] for a in text])
+        ids[i,:len(text)] = torch.tensor([ENCODE.get(a,len(ALPHABET)) for a in text])
     return images, ids.cuda(), torch.tensor([len(t) for t in texts]), texts
 
 
@@ -29,7 +29,7 @@ def measure(model, val, boundary):
     model.eval()
     images, _, _, truth = val
     ids = torch.cat([model(x.float()/127.5-1).argmax(-1) for x in images.split(128)]).cpu().numpy()
-    readings = ["".join(ALPHABET[int(n)] for i,n in enumerate(row) if n and (not i or n!=row[i-1])) for row in ids]
+    readings = ["".join((*ALPHABET,"?")[int(n)] for i,n in enumerate(row) if n and (not i or n!=row[i-1])) for row in ids]
     return [int(x.sum()) for x in np.split(np.array(readings)==truth,[boundary])]
 
 
@@ -39,29 +39,45 @@ def save(path, state):
     tmp.replace(path)
 
 
+def network(invalid):
+    model = CompactOCR("gru")
+    if invalid:
+        model.classifier = torch.nn.Linear(128,len(ALPHABET)+1)
+    return model
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--epochs", type=int, default=3)
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--aug", action="store_true")
+    parser.add_argument("--invalid", action="store_true")
     args = parser.parse_args()
+    if args.invalid:
+        args.aug = True
     torch.manual_seed(SEED)
     torch.set_num_threads(2)
     torch.backends.cudnn.benchmark = False
     device = torch.cuda.get_device_name()
     assert "4070" in device, device
-    folder = ROOT/("gru-aug" if args.aug else "gru")
+    folder = ROOT/("gru-invalid" if args.invalid else "gru-aug" if args.aug else "gru")
     folder.mkdir(exist_ok=True)
-    training = load("train","aug") if args.aug else load("train")
+    training = (load("train","aug","invalid") if args.invalid else
+                load("train","aug") if args.aug else load("train"))
     split = "actual" if args.aug else "validation"
     val = load(split)
     boundary = len(np.load(ROOT/f"{split}-1.npz")["texts"])
-    model = CompactOCR("gru").cuda()
+    model = network(args.invalid).cuda()
     if sha256(INITIAL.read_bytes()).hexdigest() != "a76ce5790d282525611bd2f6fb8ddf3be48ae3748ce64d37cd2340e8fe18f424":
         raise RuntimeError("Unexpected initial checkpoint")
     base = ROOT/"gru/best.pt" if args.aug else INITIAL
+    if args.invalid:
+        base = ROOT/"gru-aug/best.pt"
     path = folder/"last.pt" if args.resume else base
     state = torch.load(path, map_location="cpu", weights_only=True)
+    if args.invalid and not args.resume:
+        for key in ("classifier.weight","classifier.bias"):
+            state["model"][key] = torch.cat([state["model"][key],model.state_dict()[key][-1:].cpu()])
     model.load_state_dict(state["model"])
     opt = torch.optim.AdamW(model.parameters(),lr=.0015,weight_decay=.0001)
     if args.resume:

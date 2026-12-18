@@ -7,15 +7,16 @@ import onnxruntime as ort
 import numpy as np
 import torch
 
-from .train import ROOT, CompactOCR
+from .train import ROOT, network
 
 
 def main():
     torch.set_num_threads(2)
-    suffix = "-aug" if "--aug" in sys.argv else ""
-    src = ROOT/f"gru{suffix}/best.pt"
+    suffix = "-invalid" if "--invalid" in sys.argv else "-aug" if "--aug" in sys.argv else ""
+    filename = "last.pt" if suffix == "-invalid" else "best.pt"
+    src = ROOT/f"gru{suffix}/{filename}"
     state = torch.load(src,map_location="cpu",weights_only=True)
-    model = CompactOCR("gru")
+    model = network(suffix == "-invalid")
     model.load_state_dict(state["model"])
     model.eval()
     out = ROOT/f"compact-gru{suffix}.onnx"

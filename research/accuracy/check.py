@@ -14,7 +14,7 @@ from research.ocr_training.encoding import ALPHABET
 from .data import ROOT, records, scene
 from .prepare import tensor
 
-VARIANT = "-aug" if "--aug" in sys.argv else ""
+VARIANT = "-invalid" if "--invalid" in sys.argv else "-aug" if "--aug" in sys.argv else ""
 
 
 def read(net, crop):
@@ -24,7 +24,7 @@ def read(net, crop):
     x = tensor(crop,compact)[None].astype(np.float32)/127.5-1
     logits = net.run(x)[0]
     probs = np.exp(logits-logits.max(axis=-1,keepdims=True))
-    tokens = decode_ctc(probs/probs.sum(axis=-1,keepdims=True),ALPHABET)
+    tokens = decode_ctc(probs/probs.sum(axis=-1,keepdims=True),(*ALPHABET,"?"))
     scores = [t.score for t in tokens] or [0.]
     return ["".join(t.symbol for t in tokens),round(min(scores),5),round(sum(scores)/len(scores),5)]
 
