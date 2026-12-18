@@ -22,7 +22,7 @@ def check_studio(client):
         return client.request(method, url, **kwargs).raise_for_status()
 
     info = request("GET", "/api/settings").json()
-    assert info["version"] == "0.9.0a3" and not info["cuda_provider"]
+    assert info["version"] == "0.9.0a4" and not info["cuda_provider"]
     assert all(item["present"] for item in info["models"])
     assert "AeroVision Studio" in request("GET", "/").text
     for name in ("studio.js", "studio-research.js", "studio-center.js", "studio.css",
