@@ -92,8 +92,13 @@ def retry(net: Inference, frame: Frame, box, aligned: Frame, reading: Reading, t
     width, height = (330,220) if aspect < 2.12 else (416,88)
     dst = np.float32([[0,0],[width-1,0],[width-1,height-1],[0,height-1]])
     votes = {}
-    for margin in (0., .025, -.018):
-        expanded = (src-src.mean(axis=0))*(1+margin)+src.mean(axis=0)
+    # A dark rim disappears from the foreground mask. Its vertical
+    # thickness is proportionally larger on a one-line sign.
+    margins = [(0.,0.),(.025,.025),(-.018,-.018)]
+    if width == 416:
+        margins += [(.025,.10),(.045,.15),(.015,.07)]
+    for margin in margins:
+        expanded = (src-src.mean(axis=0))*(1+np.float32(margin))+src.mean(axis=0)
         warp = cv2.getPerspectiveTransform(expanded,dst)
         crop = cv2.warpPerspective(patch,warp,(width,height),flags=cv2.INTER_CUBIC)
         value, low, mean = predict(net,crop)

@@ -43,3 +43,23 @@ class ReadingTests(unittest.TestCase):
             result = resolve(None,crop,crop,old,old,old,.55)
         self.assertIsNone(result.text)
         self.assertEqual(result.reason,"conflict")
+
+    def test_local_retry_requires_consensus_and_preserves_accepted_text(self):
+        from unittest.mock import patch
+        import numpy as np
+        from aerovision.compact import retry
+        from aerovision.domain import Reading
+        frame = np.zeros((300, 450, 3), np.uint8)
+        frame[45:255, 60:390] = mock_plate()
+        box = (60, 45, 390, 255)
+        crop = frame[45:255, 60:390]
+        refused = Reading("A101", None, .9, .9, "format")
+        ok = ("A101BC777", .97, .99)
+        with patch("aerovision.compact.predict", return_value=ok) as net:
+            answer = retry(None, frame, box, crop, refused, .55)
+            self.assertEqual(answer.text, ok[0])
+            net.reset_mock()
+            self.assertIs(retry(None, frame, box, crop, answer, .55), answer)
+            net.assert_not_called()
+        with patch("aerovision.compact.predict", side_effect=[ok, ("A102BC777", .98, .99), ok]):
+            self.assertIs(retry(None, frame, box, crop, refused, .55), refused)
