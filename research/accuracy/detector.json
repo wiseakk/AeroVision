@@ -1,0 +1,126 @@
+{
+  "1": {
+    "0.3:False": {
+      "detected": 236,
+      "motion": 38,
+      "spurious": 1,
+      "negative_candidates": 90
+    },
+    "0.3:True": {
+      "detected": 236,
+      "motion": 38,
+      "spurious": 1,
+      "negative_candidates": 90
+    },
+    "0.1:False": {
+      "detected": 239,
+      "motion": 40,
+      "spurious": 5,
+      "negative_candidates": 90
+    },
+    "0.1:True": {
+      "detected": 236,
+      "motion": 38,
+      "spurious": 1,
+      "negative_candidates": 90
+    },
+    "0.05:False": {
+      "detected": 239,
+      "motion": 40,
+      "spurious": 14,
+      "negative_candidates": 90
+    },
+    "0.05:True": {
+      "detected": 236,
+      "motion": 38,
+      "spurious": 1,
+      "negative_candidates": 90
+    },
+    "0.02:False": {
+      "detected": 239,
+      "motion": 40,
+      "spurious": 31,
+      "negative_candidates": 92
+    },
+    "0.02:True": {
+      "detected": 236,
+      "motion": 38,
+      "spurious": 1,
+      "negative_candidates": 90
+    },
+    "0.005:False": {
+      "detected": 240,
+      "motion": 40,
+      "spurious": 85,
+      "negative_candidates": 113
+    },
+    "0.005:True": {
+      "detected": 236,
+      "motion": 38,
+      "spurious": 1,
+      "negative_candidates": 90
+    }
+  },
+  "1A": {
+    "0.3:False": {
+      "detected": 180,
+      "motion": 2,
+      "spurious": 0,
+      "negative_candidates": 69
+    },
+    "0.3:True": {
+      "detected": 180,
+      "motion": 2,
+      "spurious": 0,
+      "negative_candidates": 69
+    },
+    "0.1:False": {
+      "detected": 228,
+      "motion": 29,
+      "spurious": 0,
+      "negative_candidates": 89
+    },
+    "0.1:True": {
+      "detected": 215,
+      "motion": 22,
+      "spurious": 0,
+      "negative_candidates": 87
+    },
+    "0.05:False": {
+      "detected": 239,
+      "motion": 39,
+      "spurious": 0,
+      "negative_candidates": 90
+    },
+    "0.05:True": {
+      "detected": 219,
+      "motion": 25,
+      "spurious": 0,
+      "negative_candidates": 88
+    },
+    "0.02:False": {
+      "detected": 239,
+      "motion": 39,
+      "spurious": 6,
+      "negative_candidates": 90
+    },
+    "0.02:True": {
+      "detected": 219,
+      "motion": 25,
+      "spurious": 0,
+      "negative_candidates": 88
+    },
+    "0.005:False": {
+      "detected": 240,
+      "motion": 40,
+      "spurious": 35,
+      "negative_candidates": 95
+    },
+    "0.005:True": {
+      "detected": 220,
+      "motion": 26,
+      "spurious": 0,
+      "negative_candidates": 88
+    }
+  }
+}
