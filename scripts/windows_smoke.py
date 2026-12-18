@@ -17,7 +17,7 @@ import httpx
 import psutil
 
 
-EXPECTED_VERSION = "0.9.0a4"
+EXPECTED_VERSION = "1.0.0rc1"
 
 
 def check_studio(client):

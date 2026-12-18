@@ -1,4 +1,4 @@
-"""Stage and collect side-by-side Alpha artifacts in a disposable Actions checkout."""
+"""Stage and collect side-by-side release candidates in a disposable Actions checkout."""
 
 import argparse
 from hashlib import file_digest
@@ -9,9 +9,9 @@ import shutil
 import subprocess
 
 
-VERSION = "0.9.0a4"
-LABEL = "AeroVision-0.9.0-Alpha.4"
-DATA_FOLDER = "AeroVisionAlpha4"
+VERSION = "1.0.0rc1"
+LABEL = "AeroVision-1.0.0-RC.1"
+DATA_FOLDER = "AeroVisionRC1"
 BUILDS = {
     "windows": {
         "AeroVision-0.8-Windows-x64-CPU-Portable.zip": f"{LABEL}-Windows-x64-CPU-Portable.zip",
@@ -64,13 +64,13 @@ def prepare(root, target):
     if target == "windows":
         # Separate installer product identity, destination and shortcuts. Never upgrade stable in place.
         rewrite(root / "packaging/windows/setup.iss", [
-            ("AppId=wiseakk.AeroVision", "AppId=wiseakk.AeroVision.Alpha4"),
-            ("AppName=AeroVision", "AppName=AeroVision Alpha 4"),
+            ("AppId=wiseakk.AeroVision", "AppId=wiseakk.AeroVision.RC1"),
+            ("AppName=AeroVision", "AppName=AeroVision RC 1"),
             ("AppVersion=0.8.0", f"AppVersion={version}"),
-            (r"Programs\AeroVision", r"Programs\AeroVisionAlpha4"),
-            ("DefaultGroupName=AeroVision", "DefaultGroupName=AeroVision Alpha 4"),
-            (r'Name: "{group}\AeroVision"', r'Name: "{group}\AeroVision Alpha 4"'),
-            (r'Name: "{autodesktop}\AeroVision"', r'Name: "{autodesktop}\AeroVision Alpha 4"'),
+            (r"Programs\AeroVision", r"Programs\AeroVisionRC1"),
+            ("DefaultGroupName=AeroVision", "DefaultGroupName=AeroVision RC 1"),
+            (r'Name: "{group}\AeroVision"', r'Name: "{group}\AeroVision RC 1"'),
+            (r'Name: "{autodesktop}\AeroVision"', r'Name: "{autodesktop}\AeroVision RC 1"'),
         ])
         rewrite(root / "packaging/windows/README.txt", [
             ("AeroVision 0.8.0", f"AeroVision {version} · тестовая сборка"),
@@ -78,7 +78,7 @@ def prepare(root, target):
         ])
     elif target == "linux":
         rewrite(root / "scripts/linux_portable.sh", [
-            ("AeroVision 0.8 CPU", f"AeroVision {version} Alpha CPU"),
+            ("AeroVision 0.8 CPU", f"AeroVision {version} CPU"),
             ("Проверено на CachyOS.", "Сборка CI. Аппаратные тесты не проводились."),
             ("$XDG_DATA_HOME/AeroVision/data", f"$XDG_DATA_HOME/{DATA_FOLDER}/data"),
             ("~/.local/share/AeroVision/data", f"~/.local/share/{DATA_FOLDER}/data"),
@@ -107,7 +107,7 @@ def collect(root, target):
         shutil.copyfile(source, target_file)
         built.append(target_file)
     (output / "SOURCE-COMMIT.txt").write_text(
-        f"{source_commit}\nAeroVision 0.9 Alpha 4 CI snapshot, {target}.\n"
+        f"{source_commit}\nAeroVision 1.0 RC 1 CI snapshot, {target}.\n"
         "This artifact is not a published release. Physical hardware: NOT RUN.\n",
         encoding="utf-8",
     )

@@ -1,6 +1,6 @@
 # AeroVision
 
-[0.9.0a4 synthetic CPU accuracy report](docs/ACCURACY.md) · RC pending
+[1.0 RC 1 guide](docs/RELEASE_RC1.md) · [Synthetic CPU evaluation](docs/ACCURACY_RC.md) · Physical FPV remains untested.
 
 **Published pre-release · [AeroVision 0.9 Alpha 3 guide (Russian)](docs/RELEASE_ALPHA3.md)** · [Home](docs/screenshots/alpha3-start.png) · [Photo](docs/screenshots/alpha3-photo.png) · [Video](docs/screenshots/alpha3-video.png)
 

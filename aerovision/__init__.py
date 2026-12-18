@@ -13,4 +13,4 @@ os.environ["OPENCV_FFMPEG_CAPTURE_OPTIONS"] = (
     "mpeg,mpegts,ogg,flv,asf,h264,hevc,mjpeg"
 )
 
-__version__ = "0.9.0a4"
+__version__ = "1.0.0rc1"
