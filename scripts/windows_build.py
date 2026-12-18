@@ -40,7 +40,7 @@ def manifest(root, files):
 
 
 def stage(app, lock="requirements/windows.txt"):
-    files = {"config.toml", "THIRD_PARTY.md", "scripts/make_reliability_fixture.py",
+    files = {"aerovision/compact-gru.onnx", "config.toml", "THIRD_PARTY.md", "scripts/make_reliability_fixture.py",
              "docs/validation/calibration-results.json", lock}
     if lock == "requirements/cpu.txt":
         files.add("requirements/common.txt")
@@ -59,7 +59,9 @@ def stage(app, lock="requirements/windows.txt"):
     for name in ("compact-ocr.json", "compact-ocr.onnx"):
         shutil.copyfile(SOURCE / "ocr" / name, custom / name)
     assets = json.loads((app / "docs/validation/calibration-results.json").read_bytes())["assets"]
-    if (digest(custom / "compact-ocr.onnx") != assets["custom_onnx_sha256"]
+    if (digest(app / "aerovision/compact-gru.onnx") !=
+            "217561dddfd585322dff65887b6452db9b6a634a3abaa0bce0ec7329885a1989"
+            or digest(custom / "compact-ocr.onnx") != assets["custom_onnx_sha256"]
             or digest(app / "models/eslav.onnx") != assets["ppocr_onnx_sha256"]
             or digest(app / "models/eslav.yml") != assets["ppocr_dictionary_sha256"]
             or digest(app / "models/plate_yolox_tiny_640.onnx") !=

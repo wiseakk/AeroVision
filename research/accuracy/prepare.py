@@ -7,16 +7,7 @@ import numpy as np
 from .data import ROOT, records, scene
 
 
-def tensor(crop, compact):
-    gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
-    if compact:
-        h, w = gray.shape
-        rows = [gray[round(h*a):round(h*b), round(.06*w):round(.94*w)] for a,b in ((.07,.49),(.49,.93))]
-        gray = np.hstack([cv2.resize(part, (96,40), interpolation=cv2.INTER_AREA) for part in rows])
-    else:
-        gray = cv2.resize(gray,(192,40),interpolation=cv2.INTER_AREA)
-    lo, hi = np.percentile(gray, (3,94))
-    return np.clip((gray.astype(np.float32)-lo)*255/max(hi-lo,32),0,255).astype(np.uint8)[None]
+from aerovision.compact import tensor
 
 
 def render(job):

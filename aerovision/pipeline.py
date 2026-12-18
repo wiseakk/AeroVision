@@ -3,6 +3,7 @@ from functools import lru_cache
 from pathlib import Path
 from time import perf_counter
 
+from . import compact as compact_ocr
 from .config import Device, ProcessingOptions
 from .detection import Detector, GeometryDetector, HybridDetector, YoloXDetector
 from .domain import CropAnalysis, Frame, Observation, Reading, intersection_over_union
@@ -49,6 +50,10 @@ class Pipeline:
         recognizer_model = inference_for(models / OCR_FILE, options.device)
         self.recognizer: Recognizer = PaddleRecognizer(recognizer_model, models / OCR_DICTIONARY)
         self.inferences.append(recognizer_model)
+        self.verifier = None
+        if options.detector == "hybrid":
+            self.verifier = inference_for(compact_ocr.MODEL, options.device)
+            self.inferences.append(self.verifier)
 
     @property
     def device(self) -> str:
@@ -144,6 +149,9 @@ class Pipeline:
                 reading, before, after = self.compare_crops(aligned, processed, allow_type1a=allow_type1a)
             else:
                 reading = Reading("", None, 0.0, quality(original))
+            if allow_type1a and detection.confirmed and getattr(self, "verifier", None) is not None:
+                reading = compact_ocr.resolve(self.verifier, original, aligned, reading, before, after,
+                                              settings.recognition_threshold)
             if not detection.confirmed:
                 reading = replace(reading, text=None, reason="unconfirmed_detection",
                                   detail="Геометрический кандидат без совпадающей области YOLOX.")

@@ -32,6 +32,7 @@ def read(net, crop):
 def main():
     cv2.setNumThreads(2)
     engine = Pipeline(Path("models"), ProcessingOptions(device="cuda"))
+    engine.verifier = None  # Compare raw PP-OCRv5 against each research checkpoint.
     net = Inference(ROOT/f"compact-gru{VARIANT}.onnx","cpu")
     with (ROOT/f"validation{VARIANT}.jsonl").open("w") as out:
         for compact in (False,True):
