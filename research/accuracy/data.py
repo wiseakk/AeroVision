@@ -33,9 +33,9 @@ def historical():
     return used
 
 
-def plan():
-    used = historical()
-    for split, (seed, size, negatives) in SPLITS.items():
+def plan(splits=SPLITS, excluded=()):
+    used = historical().union(excluded)
+    for split, (seed, size, negatives) in splits.items():
         rng = np.random.default_rng(seed)
         for compact in (False, True):
             rows = []

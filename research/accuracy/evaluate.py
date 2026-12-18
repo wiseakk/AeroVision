@@ -12,7 +12,8 @@ from aerovision.config import ProcessingOptions
 from aerovision.domain import intersection_over_union as iou
 from aerovision.pipeline import Pipeline
 from aerovision.recognition import normalized, type1a_fields
-from .data import ROOT, records, scene
+from .data import ROOT, scene
+from .rc import fold as records
 
 
 def score(case, observations, oracle, compact):
@@ -103,7 +104,7 @@ def evaluate(engine, args, compact, seen):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("name")
-    parser.add_argument("--split", choices=["validation","test"], default="validation")
+    parser.add_argument("--split", choices=["validation","test","development","blind"], default="validation")
     parser.add_argument("--device", choices=["cpu","cuda"], default="cuda")
     parser.add_argument("--diagnostics", action="store_true")
     parser.add_argument("--archived", action="store_true")
@@ -114,14 +115,14 @@ def main():
     engine = Pipeline(Path("models"), ProcessingOptions(device=args.device, detection_threshold=args.threshold))
     results = dict(options=vars(args))
     seen = None
-    if args.split == "test":
+    if args.split in ("test","blind"):
         if args.archived or args.diagnostics:
             parser.error("Use the frozen full-frame pipeline for test")
         seen = set()
         for label in ("1","1A"):
             with np.load(ROOT/f"train-{label}.npz") as train:
                 seen.update(train["hashes"])
-            for row in records("validation",label=="1A"):
+            for row in records("validation",label=="1A") + (records("development", label=="1A") if args.split=="blind" else []):
                 seen.add(sha256(scene(row,label=="1A").frame.tobytes()).hexdigest())
     for compact, label in ((False,"1"), (True,"1A")):
         results[label] = evaluate(engine,args,compact,seen)
