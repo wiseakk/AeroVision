@@ -92,13 +92,8 @@ def retry(net: Inference, frame: Frame, box, aligned: Frame, reading: Reading, t
     width, height = (330,220) if aspect < 2.12 else (416,88)
     dst = np.float32([[0,0],[width-1,0],[width-1,height-1],[0,height-1]])
     votes = {}
-    # A dark rim disappears from the foreground mask. Its vertical
-    # thickness is proportionally larger on a one-line sign.
-    margins = [(0.,0.),(.025,.025),(-.018,-.018)]
-    if width == 416:
-        margins += [(.025,.10),(.045,.15),(.015,.07)]
-    for margin in margins:
-        expanded = (src-src.mean(axis=0))*(1+np.float32(margin))+src.mean(axis=0)
+    for margin in (0., .025, -.018):
+        expanded = (src-src.mean(axis=0))*(1+margin)+src.mean(axis=0)
         warp = cv2.getPerspectiveTransform(expanded,dst)
         crop = cv2.warpPerspective(patch,warp,(width,height),flags=cv2.INTER_CUBIC)
         value, low, mean = predict(net,crop)
@@ -112,4 +107,30 @@ def retry(net: Inference, frame: Frame, box, aligned: Frame, reading: Reading, t
     if predict(net,aligned)[0] != value and len(scores) < 3 and not consistent(value,normalized(reading.raw)):
         return reading
     return Reading(value,value,min(scores),reading.quality,detail="CompactOCR · уточнение перспективы",
+                   trials=reading.trials)
+
+
+def motion_retry(net: Inference, original: Frame, aligned: Frame, reading: Reading,
+                 threshold: float) -> Reading:
+    """Check a horizontal motion residual at two scales on rejected elongated signs."""
+    if reading.reason not in ("format", "conflict") or aligned.shape[1] < 2.5*aligned.shape[0]:
+        return reading
+    votes = {}
+    for image in (original, aligned):
+        for size in (3, 5):
+            smooth = cv2.blur(image, (size, 1))
+            sharpened = cv2.addWeighted(image, 2., smooth, -1., 0)
+            value, minimum, mean = predict(net, sharpened)
+            if PLATE_PATTERN.fullmatch(value) and minimum >= max(.65, threshold) and mean >= max(.93, threshold):
+                votes.setdefault(value, []).append(mean)
+        if original is aligned:
+            break
+    if len(votes) != 1:
+        return reading
+    value, scores = next(iter(votes.items()))
+    if len(scores) < 2:
+        return reading
+    if not any(predict(net, image)[0] == value for image in (aligned, original)):
+        return reading
+    return Reading(value, value, min(scores), reading.quality, detail="CompactOCR · горизонтальная резкость",
                    trials=reading.trials)
