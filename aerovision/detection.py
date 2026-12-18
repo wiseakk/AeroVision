@@ -116,12 +116,23 @@ class HybridDetector:
         self.neural = neural
         self.geometry = geometry
 
-    def detect(self, frame: Frame, threshold: float) -> list[Detection]:
-        neural = self.neural.detect(frame, threshold)
+    def detect(self, frame: Frame, threshold: float, *,
+               compact: list[Detection] | None = None) -> list[Detection]:
+        # At the default threshold, allow weak compact proposals only with two
+        # distinct text bands. Preserve explicitly configured thresholds.
+        fallback = compact is not None and threshold == .30
+        neural = self.neural.detect(frame, .05 if fallback else threshold)
         geometry = self.geometry.detect(frame, threshold)
         used = set()
         detections = []
         for detection in neural:
+            if fallback and detection.score < threshold:
+                x1, y1, x2, y2 = detection.box
+                if (type1a_fields(frame[y1:y2, x1:x2]) is None
+                        and not any(intersection_over_union(g.box, detection.box) >= .55 for g in compact)):
+                    continue
+                detections.append(Detection(detection.box, detection.score, "YOLOX + две строки"))
+                continue
             matches = [(intersection_over_union(detection.box, candidate.box), index)
                        for index, candidate in enumerate(geometry) if index not in used]
             overlap, index = max(matches, default=(0.0, -1))

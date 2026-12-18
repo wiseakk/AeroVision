@@ -86,10 +86,16 @@ class Pipeline:
                 allow_type1a: bool = False) -> Result:
         started = perf_counter()
         settings = self.options
-        detections = self.detector.detect(frame, settings.detection_threshold)
+        threshold = settings.detection_threshold
+        compact = []
+        if allow_type1a and isinstance(self.detector, HybridDetector):
+            compact = self.geometry.detect_type1a(frame, max(.45, threshold))
+            detections = self.detector.detect(frame, threshold, compact=compact)
+        else:
+            detections = self.detector.detect(frame, threshold)
+            if allow_type1a and (detections or settings.detector == "geometry"):
+                compact = self.geometry.detect_type1a(frame, max(.45, threshold))
         geometry = []
-        compact = (self.geometry.detect_type1a(frame, max(.45, settings.detection_threshold))
-                   if allow_type1a and (detections or settings.detector == "geometry") else [])
         # Geometry by itself is not a trusted detection in neural/hybrid mode.
         # It can supply corners to an overlapping confirmed detection.
         if allow_type1a and settings.detector == "geometry":
