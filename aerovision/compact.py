@@ -63,3 +63,48 @@ def resolve(net: Inference, original: Frame, aligned: Frame, reading: Reading,
         if minimum < .98 and (aligned is original or predict(net,original)[0] != value):
             return reading
     return Reading(value, value, mean, reading.quality, detail="CompactOCR · полная строка", trials=reading.trials)
+
+
+def retry(net: Inference, frame: Frame, box, aligned: Frame, reading: Reading, threshold: float) -> Reading:
+    """Check rejected crops against an independently estimated local quadrilateral."""
+    if reading.reason not in ("format", "conflict"):
+        return reading
+    from .enhance import order_corners
+
+    x, y, r, b = box
+    w, h = r-x, b-y
+    dx, dy = max(3, w//8), max(4, h//3)
+    patch = frame[max(0,y-dy):b+dy,max(0,x-dx):r+dx]
+    gray = cv2.cvtColor(patch, cv2.COLOR_BGR2GRAY)
+    _, mask = cv2.threshold(cv2.GaussianBlur(gray,(3,3),0),0,255,cv2.THRESH_BINARY | cv2.THRESH_OTSU)
+    contours, _ = cv2.findContours(mask,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_SIMPLE)
+    if not contours:
+        return reading
+    hull = cv2.convexHull(max(contours,key=cv2.contourArea))
+    quad = cv2.approxPolyDP(hull, .025*cv2.arcLength(hull,True), True)
+    if len(quad)!=4 or not .42*w*h <= cv2.contourArea(quad) <= 1.4*w*h:
+        return reading
+    src = order_corners(quad.reshape(4,2))
+    sides = np.linalg.norm(src-np.roll(src,1,axis=0),axis=1)
+    aspect = (sides[1]+sides[3]) / (sides[0]+sides[2])
+    if not 1.14 <= aspect <= 7:
+        return reading
+    width, height = (330,220) if aspect < 2.12 else (416,88)
+    dst = np.float32([[0,0],[width-1,0],[width-1,height-1],[0,height-1]])
+    votes = {}
+    for margin in (0., .025, -.018):
+        expanded = (src-src.mean(axis=0))*(1+margin)+src.mean(axis=0)
+        warp = cv2.getPerspectiveTransform(expanded,dst)
+        crop = cv2.warpPerspective(patch,warp,(width,height),flags=cv2.INTER_CUBIC)
+        value, low, mean = predict(net,crop)
+        if PLATE_PATTERN.fullmatch(value) and low >= max(.70,threshold) and mean >= max(.94,threshold):
+            votes.setdefault(value,[]).append(mean)
+    if len(votes) != 1:
+        return reading
+    value, scores = next(iter(votes.items()))
+    if len(scores) < 2:
+        return reading
+    if predict(net,aligned)[0] != value and len(scores) < 3 and not consistent(value,normalized(reading.raw)):
+        return reading
+    return Reading(value,value,min(scores),reading.quality,detail="CompactOCR · уточнение перспективы",
+                   trials=reading.trials)

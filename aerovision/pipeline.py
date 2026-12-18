@@ -152,6 +152,8 @@ class Pipeline:
             if allow_type1a and detection.confirmed and getattr(self, "verifier", None) is not None:
                 reading = compact_ocr.resolve(self.verifier, original, aligned, reading, before, after,
                                               settings.recognition_threshold)
+                reading = compact_ocr.retry(self.verifier, frame, detection.box, aligned, reading,
+                                            settings.recognition_threshold)
             if not detection.confirmed:
                 reading = replace(reading, text=None, reason="unconfirmed_detection",
                                   detail="Геометрический кандидат без совпадающей области YOLOX.")
