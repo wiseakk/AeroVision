@@ -14,8 +14,8 @@ INITIAL = Path("exports/ocr-training/full-gru/best.pt")
 SEED = 691040
 
 
-def load(split):
-    parts = [np.load(ROOT/f"{split}-{layout}.npz") for layout in ("1","1A")]
+def load(*splits):
+    parts = [np.load(ROOT/f"{split}-{layout}.npz") for split in splits for layout in ("1","1A")]
     images = torch.from_numpy(np.concatenate([p["images"] for p in parts])).cuda()
     texts = np.concatenate([p["texts"] for p in parts])
     ids = torch.zeros(len(texts),9,dtype=torch.long)
@@ -25,12 +25,12 @@ def load(split):
 
 
 @torch.inference_mode()
-def measure(model, val):
+def measure(model, val, boundary):
     model.eval()
     images, _, _, truth = val
     ids = torch.cat([model(x.float()/127.5-1).argmax(-1) for x in images.split(128)]).cpu().numpy()
     readings = ["".join(ALPHABET[int(n)] for i,n in enumerate(row) if n and (not i or n!=row[i-1])) for row in ids]
-    return [int(x.sum()) for x in np.split(np.array(readings)==truth,2)]
+    return [int(x.sum()) for x in np.split(np.array(readings)==truth,[boundary])]
 
 
 def save(path, state):
@@ -43,20 +43,24 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--epochs", type=int, default=3)
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--aug", action="store_true")
     args = parser.parse_args()
     torch.manual_seed(SEED)
     torch.set_num_threads(2)
     torch.backends.cudnn.benchmark = False
     device = torch.cuda.get_device_name()
     assert "4070" in device, device
-    folder = ROOT/"gru"
+    folder = ROOT/("gru-aug" if args.aug else "gru")
     folder.mkdir(exist_ok=True)
-    training = load("train")
-    val = load("validation")
+    training = load("train","aug") if args.aug else load("train")
+    split = "actual" if args.aug else "validation"
+    val = load(split)
+    boundary = len(np.load(ROOT/f"{split}-1.npz")["texts"])
     model = CompactOCR("gru").cuda()
     if sha256(INITIAL.read_bytes()).hexdigest() != "a76ce5790d282525611bd2f6fb8ddf3be48ae3748ce64d37cd2340e8fe18f424":
         raise RuntimeError("Unexpected initial checkpoint")
-    path = folder/"last.pt" if args.resume else INITIAL
+    base = ROOT/"gru/best.pt" if args.aug else INITIAL
+    path = folder/"last.pt" if args.resume else base
     state = torch.load(path, map_location="cpu", weights_only=True)
     model.load_state_dict(state["model"])
     opt = torch.optim.AdamW(model.parameters(),lr=.0015,weight_decay=.0001)
@@ -64,7 +68,7 @@ def main():
         opt.load_state_dict(state["optimizer"])
     elif (folder/"last.pt").exists():
         raise FileExistsError("Use --resume or a new output directory")
-    best = state.get("best_score", -1)
+    best = state["best_score"] if args.resume else -1
     start = state.get("epoch",0) if args.resume else 0
     images, targets, lengths, _ = training
     for epoch in range(start, args.epochs+1):
@@ -73,6 +77,8 @@ def main():
         if epoch:
             model.train()
             opt.param_groups[0]["lr"] = .0015 if epoch <= 6 else .0005 if epoch <= 12 else .0002
+            if args.aug:
+                opt.param_groups[0]["lr"] = .0007 if epoch <= 4 else .00025
             order = torch.randperm(len(images),generator=torch.Generator().manual_seed(SEED+epoch))
             for batch in order.split(128):
                 ids = batch.cuda()
@@ -85,8 +91,8 @@ def main():
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(model.parameters(),5.,error_if_nonfinite=True)
                 opt.step()
-        exact = measure(model,val)
-        row = dict(epoch=epoch,validation_raw_exact=exact,per_layout=len(val[3])//2,seed=SEED,
+        exact = measure(model,val,boundary)
+        row = dict(epoch=epoch,validation_raw_exact=exact,per_layout=[boundary,len(val[3])-boundary],seed=SEED,
                    device=device,lr=opt.param_groups[0]["lr"],batch_size=128)
         score = sum(exact)
         state = dict(**row,model=model.state_dict(),optimizer=opt.state_dict(),best_score=max(best,score))

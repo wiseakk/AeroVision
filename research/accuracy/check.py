@@ -3,6 +3,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 import json
+import sys
 
 from aerovision.config import ProcessingOptions
 from aerovision.domain import intersection_over_union as iou
@@ -12,6 +13,8 @@ from aerovision.runtime import Inference
 from research.ocr_training.encoding import ALPHABET
 from .data import ROOT, records, scene
 from .prepare import tensor
+
+VARIANT = "-aug" if "--aug" in sys.argv else ""
 
 
 def read(net, crop):
@@ -29,9 +32,10 @@ def read(net, crop):
 def main():
     cv2.setNumThreads(2)
     engine = Pipeline(Path("models"), ProcessingOptions(device="cuda"))
-    net = Inference(ROOT/"compact-gru.onnx","cpu")
-    with (ROOT/"validation.jsonl").open("w") as out:
+    net = Inference(ROOT/f"compact-gru{VARIANT}.onnx","cpu")
+    with (ROOT/f"validation{VARIANT}.jsonl").open("w") as out:
         for compact in (False,True):
+            crops, texts = [], []
             for row in records("validation",compact):
                 case = scene(row,compact)
                 obs = engine.process(case.frame,allow_type1a=True,diagnostics=True).observations
@@ -41,6 +45,9 @@ def main():
                         continue
                     a = item.analysis
                     aligned = a.rectified if a.rectified is not None else a.original
+                    if case.text and iou(item.detection.box,case.box)>=.50:
+                        crops.append(tensor(aligned,type1a_fields(aligned) is not None))
+                        texts.append(case.text)
                     r = item.reading
                     items.append(dict(hit=bool(case.text) and iou(item.detection.box,case.box)>=.50,
                                       raw=normalized(r.raw),text=r.text,reason=r.reason,
@@ -48,6 +55,10 @@ def main():
                                       before=normalized((a.rectified_reading or a.original_reading).raw),
                                       after=normalized(a.processed_reading.raw)))
                 print(json.dumps([compact,case.bucket,case.text,items]),file=out)
+
+
+            layout = "1A" if compact else "1"
+            np.savez(ROOT/f"actual-{layout}.npz",images=np.stack(crops),texts=texts)
 
 
 if __name__=="__main__":

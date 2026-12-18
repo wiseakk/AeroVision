@@ -1,6 +1,7 @@
 """Export the best validation checkpoint and check CPU parity on all 480 crops."""
 from hashlib import sha256
 import json
+import sys
 import onnx
 import onnxruntime as ort
 import numpy as np
@@ -11,12 +12,13 @@ from .train import ROOT, CompactOCR
 
 def main():
     torch.set_num_threads(2)
-    src = ROOT/"gru/best.pt"
+    suffix = "-aug" if "--aug" in sys.argv else ""
+    src = ROOT/f"gru{suffix}/best.pt"
     state = torch.load(src,map_location="cpu",weights_only=True)
     model = CompactOCR("gru")
     model.load_state_dict(state["model"])
     model.eval()
-    out = ROOT/"compact-gru.onnx"
+    out = ROOT/f"compact-gru{suffix}.onnx"
     torch.onnx.export(model,torch.zeros(1,1,40,192),out,input_names=["image"],output_names=["logits"],
                       opset_version=18,dynamo=False)
     onnx.checker.check_model(str(out))
