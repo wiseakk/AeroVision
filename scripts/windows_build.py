@@ -60,7 +60,7 @@ def stage(app, lock="requirements/windows.txt"):
         shutil.copyfile(SOURCE / "ocr" / name, custom / name)
     assets = json.loads((app / "docs/validation/calibration-results.json").read_bytes())["assets"]
     if (digest(app / "aerovision/compact-gru.onnx") !=
-            "217561dddfd585322dff65887b6452db9b6a634a3abaa0bce0ec7329885a1989"
+            "a2e717a8d0b7a17b108d27c546e4348631a8e8ce958c9b4285ec783b76997d1a"
             or digest(custom / "compact-ocr.onnx") != assets["custom_onnx_sha256"]
             or digest(app / "models/eslav.onnx") != assets["ppocr_onnx_sha256"]
             or digest(app / "models/eslav.yml") != assets["ppocr_dictionary_sha256"]
