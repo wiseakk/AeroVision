@@ -1,6 +1,8 @@
 # AeroVision
 
-**Development build · [AeroVision 0.9 Alpha 3 guide (Russian)](docs/RELEASE_ALPHA3.md)** · [Home](docs/screenshots/alpha3-start.png) · [Photo](docs/screenshots/alpha3-photo.png) · [Video](docs/screenshots/alpha3-video.png)
+[0.9.0a4 synthetic CPU accuracy report](docs/ACCURACY.md) · RC pending
+
+**Published pre-release · [AeroVision 0.9 Alpha 3 guide (Russian)](docs/RELEASE_ALPHA3.md)** · [Home](docs/screenshots/alpha3-start.png) · [Photo](docs/screenshots/alpha3-photo.png) · [Video](docs/screenshots/alpha3-video.png)
 
 **Local OCR research for analog FPV.**
 

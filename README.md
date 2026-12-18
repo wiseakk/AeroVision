@@ -1,6 +1,10 @@
 # AeroVision
 
-**Ветка разработки · [AeroVision 0.9 Alpha 3](docs/RELEASE_ALPHA3.md)** · [Главный экран](docs/screenshots/alpha3-start.png) · [Фото](docs/screenshots/alpha3-photo.png) · [Видео](docs/screenshots/alpha3-video.png)
+**Ветка разработки · [Проверка точности 0.9.0a4](docs/ACCURACY.md)**
+
+На закрытой синтетической проверке CPU полностью прочитано 561/600 (93.50%) однострочных номеров и 578/600 (96.33%) двухстрочных. Порог 95% для обоих форматов не достигнут. Статус 1.0 RC отложен.
+
+**Опубликованная версия · [AeroVision 0.9 Alpha 3](docs/RELEASE_ALPHA3.md)** · [Главный экран](docs/screenshots/alpha3-start.png) · [Фото](docs/screenshots/alpha3-photo.png) · [Видео](docs/screenshots/alpha3-video.png)
 
 ## Скачать AeroVision
 
