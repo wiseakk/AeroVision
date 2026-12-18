@@ -109,10 +109,17 @@ def main():
     parser.add_argument("--diagnostics", action="store_true")
     parser.add_argument("--archived", action="store_true")
     parser.add_argument("--threshold", type=float, default=.30)
+    parser.add_argument("--motion", action="store_true")
     args = parser.parse_args()
     cv2.setNumThreads(2)
     ROOT.mkdir(exist_ok=True,parents=True)
     engine = Pipeline(Path("models"), ProcessingOptions(device=args.device, detection_threshold=args.threshold))
+    if args.motion:
+        if args.split != "development":
+            parser.error("Experimental checkpoint allowed on development only")
+        from aerovision.runtime import Inference
+        engine.verifier = Inference(ROOT/"compact-gru-motion.onnx",args.device)
+        engine.inferences[-1] = engine.verifier
     results = dict(options=vars(args))
     seen = None
     if args.split in ("test","blind"):

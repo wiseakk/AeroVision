@@ -52,7 +52,10 @@ def main():
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--aug", action="store_true")
     parser.add_argument("--invalid", action="store_true")
+    parser.add_argument("--motion", action="store_true")
     args = parser.parse_args()
+    if args.motion:
+        args.invalid = True
     if args.invalid:
         args.aug = True
     torch.manual_seed(SEED)
@@ -60,9 +63,9 @@ def main():
     torch.backends.cudnn.benchmark = False
     device = torch.cuda.get_device_name()
     assert "4070" in device, device
-    folder = ROOT/("gru-invalid" if args.invalid else "gru-aug" if args.aug else "gru")
+    folder = ROOT/("gru-motion" if args.motion else "gru-invalid" if args.invalid else "gru-aug" if args.aug else "gru")
     folder.mkdir(exist_ok=True)
-    training = (load("train","aug","invalid") if args.invalid else
+    training = (load("motion","aug","invalid") if args.motion else load("train","aug","invalid") if args.invalid else
                 load("train","aug") if args.aug else load("train"))
     split = "actual" if args.aug else "validation"
     val = load(split)
@@ -73,9 +76,13 @@ def main():
     base = ROOT/"gru/best.pt" if args.aug else INITIAL
     if args.invalid:
         base = ROOT/"gru-aug/best.pt"
+    if args.motion:
+        base = ROOT/"gru-invalid/last.pt"
+        if sha256(base.read_bytes()).hexdigest() != "6f4b1f16a9b3354d51d651a51836e13fd6f1b4735e5dba8ae7365459d2021cb5":
+            raise ValueError("Unexpected Alpha 4 checkpoint")
     path = folder/"last.pt" if args.resume else base
     state = torch.load(path, map_location="cpu", weights_only=True)
-    if args.invalid and not args.resume:
+    if args.invalid and not args.motion and not args.resume:
         for key in ("classifier.weight","classifier.bias"):
             state["model"][key] = torch.cat([state["model"][key],model.state_dict()[key][-1:].cpu()])
     model.load_state_dict(state["model"])
@@ -95,6 +102,8 @@ def main():
             opt.param_groups[0]["lr"] = .0015 if epoch <= 6 else .0005 if epoch <= 12 else .0002
             if args.aug:
                 opt.param_groups[0]["lr"] = .0007 if epoch <= 4 else .00025
+            if args.motion:
+                opt.param_groups[0]["lr"] = .00025
             order = torch.randperm(len(images),generator=torch.Generator().manual_seed(SEED+epoch))
             for batch in order.split(128):
                 ids = batch.cuda()

@@ -13,7 +13,11 @@ from .prepare import tensor
 def cuts(job):
     row, compact = job
     case = scene(row, compact)
-    rng = np.random.default_rng(row[0]+500000)
+    return extract(case, compact, row[0]+500000)
+
+
+def extract(case, compact, seed):
+    rng = np.random.default_rng(seed)
     detector = GeometryDetector()
     boxes = (detector.detect_type1a if compact else detector.detect)(case.frame,.45)
     hit = max(boxes,key=lambda b:iou(case.box,b.box),default=None)

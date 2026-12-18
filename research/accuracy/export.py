@@ -12,11 +12,11 @@ from .train import ROOT, network
 
 def main():
     torch.set_num_threads(2)
-    suffix = "-invalid" if "--invalid" in sys.argv else "-aug" if "--aug" in sys.argv else ""
-    filename = "last.pt" if suffix == "-invalid" else "best.pt"
+    suffix = "-motion" if "--motion" in sys.argv else "-invalid" if "--invalid" in sys.argv else "-aug" if "--aug" in sys.argv else ""
+    filename = "last.pt" if suffix in ("-motion","-invalid") else "best.pt"
     src = ROOT/f"gru{suffix}/{filename}"
     state = torch.load(src,map_location="cpu",weights_only=True)
-    model = network(suffix == "-invalid")
+    model = network(suffix in ("-motion","-invalid"))
     model.load_state_dict(state["model"])
     model.eval()
     out = ROOT/f"compact-gru{suffix}.onnx"
