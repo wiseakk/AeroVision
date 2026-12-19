@@ -10,6 +10,7 @@ import numpy as np
 
 from .config import SimulationOptions
 from .domain import AeroVisionError, Box, Frame, LETTERS
+from .video_files import synthetic_avi_writer
 
 
 WIDTH, HEIGHT, FPS = 480, 320, 25
@@ -190,7 +191,7 @@ def write_fixture(path: Path, settings: SimulationOptions, *, video: bool) -> No
             writer = None
             try:
                 if video:
-                    writer = cv2.VideoWriter(str(video_path), cv2.VideoWriter_fourcc(*"MJPG"), FPS, (WIDTH, HEIGHT))
+                    writer = synthetic_avi_writer(video_path, FPS, (WIDTH, HEIGHT))
                     if not writer.isOpened():
                         raise AeroVisionError("Кодировщик MJPG недоступен.")
                 frame_index = 0

@@ -6,31 +6,111 @@
   <meta name="theme-color" content="#111419">
   <title>AeroVision Studio</title>
   <link rel="stylesheet" href="/static/studio.css">
+  <link rel="stylesheet" href="/static/workspace.css">
+  <script src="/static/player.js" defer></script>
+  <script src="/static/workspace.js" defer></script>
   <script src="/static/studio.js" defer></script>
   <script src="/static/studio-research.js" defer></script>
   <script src="/static/studio-center.js" defer></script>
 </head>
-<body>
+<body data-studio-mode="simple">
   <a id="skip-navigation" class="skip-navigation" href="#main-content">К содержимому</a>
-  <div class="shell">
+  <div id="workspace" class="simple-only">
+    <header class="appbar">
+      <div class="wordmark"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M1 27 14 4q2-3 4 0l13 23h-7L16 12 8 27Z"/><path d="M11 27h10l-5-9z" fill="#35b69e"/></svg>AeroVision</div>
+      <nav aria-label="Распознавание" class="modes">
+        <button data-mode="photo" aria-pressed="true"><i data-icon="photo"></i>Фото</button>
+        <button data-mode="video" aria-pressed="false"><i data-icon="film"></i>Видео</button>
+        <button data-mode="camera" aria-pressed="false"><i data-icon="camera"></i>Камера</button>
+      </nav>
+      <div class="tools">
+        <button class="icon" data-theme-button title="Сменить тему" aria-label="Сменить тему"><i data-icon="moon"></i></button>
+        <button id="open-lab" title="Режим разработчика"><i data-icon="flask"></i><span>Лаборатория</span></button>
+      </div>
+    </header>
+    <main id="stage" tabindex="-1">
+      <input id="media-file" type="file" accept="image/jpeg,image/png,image/webp,image/bmp" hidden>
+      <section id="welcome" aria-labelledby="welcome-title">
+        <div class="print" aria-hidden="true"><img src="/static/road.svg" alt=""><i data-icon="scan"></i></div>
+        <h1 id="welcome-title">Распознавание номеров</h1>
+        <p id="welcome-sub">Перетащите фото сюда или вставьте его из буфера обмена</p>
+        <div class="open-actions">
+          <button class="action" id="browse"><i data-icon="folder"></i><span>Выбрать фото</span></button>
+          <button class="outline" id="paste"><i data-icon="paste"></i>Вставить<kbd>Ctrl V</kbd></button>
+        </div>
+        <button id="example" class="link">Попробовать на примере<i data-icon="arrow"></i></button>
+        <div id="camera-tools" hidden>
+          <div class="open-actions">
+            <select id="device-list" aria-label="Камера"></select>
+            <button id="rescan" class="outline" title="Обновить список" aria-label="Обновить список"><i data-icon="refresh"></i></button>
+          </div>
+          <div class="open-actions">
+            <select id="speed" aria-label="Производительность">
+              <option value="eco">Экономичный</option><option value="balanced" selected>Сбалансированный</option><option value="max">Максимальный</option>
+            </select>
+            <button id="connect" class="action" disabled><i data-icon="play"></i>Запустить</button>
+          </div>
+        </div>
+        <p id="media-error" role="alert" hidden></p>
+      </section>
+      <section id="editor" aria-label="Просмотр" hidden>
+        <div id="viewer">
+          <div class="toolbar">
+            <i id="file-icon" data-icon="photo"></i><strong id="filename"></strong>
+            <button id="replace"><i data-icon="folder"></i><span>Другое фото</span></button>
+            <button id="clear" class="icon" title="Закрыть" aria-label="Закрыть"><i data-icon="close"></i></button>
+          </div>
+          <div id="viewport">
+            <div id="media-plane"><img id="picture" alt="Исходный кадр" draggable="false"><div id="boxes"></div></div>
+            <p id="busy" role="status" hidden></p>
+            <div id="zoom-bar">
+              <button id="zoom-out" title="Уменьшить" aria-label="Уменьшить"><i data-icon="minus"></i></button>
+              <button id="zoom-level" title="Вписать в окно">100%</button>
+              <button id="zoom-in" title="Увеличить" aria-label="Увеличить"><i data-icon="plus"></i></button>
+              <button id="fit" title="Вписать в окно" aria-label="Вписать в окно"><i data-icon="fit"></i></button>
+            </div>
+          </div>
+          <div id="transport" hidden>
+            <button id="play" class="icon" aria-label="Воспроизвести"><i data-icon="play"></i></button>
+            <button id="stop" class="icon" aria-label="Остановить" title="Остановить"><i data-icon="stop"></i></button>
+            <time id="elapsed">0:00</time><input type="range" min="0" max="1" value="0" step="0.01" id="scrub" aria-label="Перемотка"><time id="duration">0:00</time>
+          </div>
+        </div>
+        <aside id="readings">
+          <div class="toolbar"><h2>Результаты</h2><button id="copy-all" hidden><i data-icon="copy"></i>Скопировать все</button></div>
+          <p id="result-hint" role="status"></p><div id="plates"></div>
+        </aside>
+      </section>
+      <div id="drop-hint" hidden><i data-icon="folder"></i>Отпустите файл, чтобы открыть его</div>
+    </main>
+    <footer><span><i data-icon="shield"></i>Файлы остаются на вашем устройстве</span><button id="show-keys"><i data-icon="keyboard"></i>Сочетания клавиш</button></footer>
+    <dialog id="keys" aria-labelledby="keys-title">
+      <div class="toolbar"><h2 id="keys-title">Сочетания клавиш</h2><form method="dialog"><button class="icon" aria-label="Закрыть"><i data-icon="close"></i></button></form></div>
+      <dl><dt>Открыть файл</dt><dd><kbd>Ctrl O</kbd></dd><dt>Вставить фото</dt><dd><kbd>Ctrl V</kbd></dd>
+        <dt>Воспроизвести или приостановить</dt><dd><kbd>Пробел</kbd></dd><dt>Увеличить или уменьшить</dt><dd><kbd>+</kbd> <kbd>−</kbd></dd>
+        <dt>Вписать в окно</dt><dd><kbd>0</kbd></dd><dt>Закрыть файл</dt><dd><kbd>Esc</kbd></dd></dl>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+  </div>
+  <div class="shell" hidden>
     <aside class="sidebar">
-      <a class="brand" href="#overview"><span class="brand-icon" aria-hidden="true">⌖</span><span>AeroVision<small>STUDIO</small></span></a>
+      <a class="brand" href="#overview"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M1 27 14 4q2-3 4 0l13 23h-7L16 12 8 27Z"/><path d="M11 27h10l-5-9z" fill="#35b69e"/></svg><span>AeroVision<small>STUDIO</small></span></a>
       <nav aria-label="Разделы Studio">
-        <a href="#overview" data-section="overview"><span class="nav-icon" aria-hidden="true">⌂</span>Обзор</a>
+        <a href="#overview" data-section="overview" class="developer-only"><span class="nav-icon" aria-hidden="true">⌂</span>Обзор</a>
         <a href="#fpv" data-section="fpv"><span class="nav-icon" aria-hidden="true">◉</span>FPV-монитор</a>
         <a href="#monitoring" data-section="monitoring"><span class="nav-icon" aria-hidden="true">⌗</span>Распознавание</a>
-        <a href="#laboratory" data-section="laboratory"><span class="nav-icon" aria-hidden="true">◇</span>Лаборатория</a>
-        <a href="#research" data-section="research"><span class="nav-icon" aria-hidden="true">▥</span>Исследования</a>
-        <a href="#physical" data-section="physical"><span class="nav-icon" aria-hidden="true">▤</span>Физические испытания</a>
-        <a href="#settings" data-section="settings"><span class="nav-icon" aria-hidden="true">⚙</span>Настройки</a>
+        <a href="#laboratory" data-section="laboratory" class="developer-only"><span class="nav-icon" aria-hidden="true">◇</span>Лаборатория</a>
+        <a href="#research" data-section="research" class="developer-only"><span class="nav-icon" aria-hidden="true">▥</span>Исследования</a>
+        <a href="#physical" data-section="physical" class="developer-only"><span class="nav-icon" aria-hidden="true">▤</span>Физические испытания</a>
+        <a href="#settings" data-section="settings" class="developer-only"><span class="nav-icon" aria-hidden="true">⚙</span>Настройки</a>
       </nav>
       <footer><span class="status-dot"></span> Локальная обработка <small id="sidebar-version">—</small></footer>
     </aside>
     <main id="main-content" tabindex="-1">
-      <header class="topbar"><span>AeroVision Studio</span><span class="breadcrumb" aria-hidden="true">/</span><strong id="section-label">Обзор</strong><span id="runtime-top" class="pill top-status">Проверка моделей</span></header>
+      <header class="topbar"><span>AeroVision Studio</span><span class="breadcrumb" aria-hidden="true">/</span><strong id="section-label">Обзор</strong><span id="runtime-top" class="pill top-status developer-only">Проверка моделей</span><button class="secondary" data-theme-button aria-label="Сменить тему"><i data-icon="moon"></i></button><button type="button" class="secondary mode-control" id="developer-toggle" aria-pressed="false">К файлам</button></header>
       <div id="startup-error" class="notice error" role="alert" hidden></div>
 
-      <section id="overview" class="section" aria-labelledby="overview-title">
+      <section id="overview" class="section" aria-labelledby="overview-title" hidden>
         <div class="section-heading"><div><h1 id="overview-title">Обзор</h1><p>Оборудование, модели и материалы испытаний</p></div><button id="overview-refresh" class="secondary" type="button">Обновить статус</button></div>
         <div class="overview-grid">
           <article class="panel form-panel"><header><h2>Видеозахват</h2></header>
@@ -46,35 +126,35 @@
       </section>
 
       <section id="fpv" class="section" aria-labelledby="fpv-title" hidden>
-        <div class="section-heading"><div><h1 id="fpv-title">FPV-монитор</h1><p>Просмотр и диагностика входного видеосигнала</p></div><a class="secondary" href="/research-artifacts/fpv-guide">Первый запуск</a></div>
+        <div class="section-heading"><div><h1 id="fpv-title">FPV-монитор</h1><p>Просмотр видео без распознавания номеров</p></div><a class="secondary" href="/research-artifacts/fpv-guide">Первый запуск</a></div>
         <form id="fpv-form" class="panel form-panel">
           <div class="fields fpv-inputs">
-            <label>Источник<select id="fpv-input"><option value="device">USB · V4L2</option><option value="replay">Учебный видеофайл</option></select></label>
-            <label class="fpv-usb">Интерфейс<select id="fpv-device"></select></label>
-            <label class="fpv-usb">Формат<select id="fpv-format"></select></label>
-            <label class="fpv-usb">Ширина<input id="fpv-width" type="number" min="16" max="4096" value="480" list="fpv-widths"></label>
-            <label class="fpv-usb">Высота<input id="fpv-height" type="number" min="8" max="4096" value="320" list="fpv-heights"></label>
-            <label class="fpv-usb">FPS<input id="fpv-rate" type="number" min="1" max="240" step="any" value="25" list="fpv-rates"></label>
+            <label>Источник<select id="fpv-input"><option value="device">Камера / USB-приёмник</option><option value="replay">Учебный видеофайл</option></select></label>
+            <label class="fpv-usb">Устройство<select id="fpv-device"></select></label>
+            <label class="fpv-usb developer-only">Формат<select id="fpv-format"></select></label>
+            <label class="fpv-usb developer-only">Ширина<input id="fpv-width" type="number" min="16" max="4096" value="480" list="fpv-widths"></label>
+            <label class="fpv-usb developer-only">Высота<input id="fpv-height" type="number" min="8" max="4096" value="320" list="fpv-heights"></label>
+            <label class="fpv-usb developer-only">FPS<input id="fpv-rate" type="number" min="1" max="240" step="any" value="25" list="fpv-rates"></label>
             <label class="fpv-replay file-field" hidden>Видеофайл<input id="fpv-file" type="file" accept="video/*,.avi,.mkv"></label>
-            <label class="fpv-replay" hidden>Сценарий<select id="fpv-scenario">
+            <label class="fpv-replay developer-only" hidden>Сценарий<select id="fpv-scenario">
               <option value="normal">Обычное воспроизведение</option><option value="jitter">Нестабильные интервалы</option><option value="drops">Пропуски</option><option value="freeze">Повторы кадров</option><option value="corrupt">Повреждённые кадры</option><option value="disconnect">Разрыв соединения</option><option value="blackout">Чёрный экран</option><option value="mixed">Все сбои</option>
             </select></label>
             <label class="fpv-replay inline" hidden><input id="fpv-loop" type="checkbox"> Повторять ролик</label>
           </div>
           <datalist id="fpv-widths"></datalist><datalist id="fpv-heights"></datalist><datalist id="fpv-rates"></datalist>
-          <div class="panel-actions"><button type="submit" class="primary" id="fpv-start" disabled>Запустить</button><button type="button" class="secondary" id="fpv-stop" disabled>Остановить</button><button type="button" class="secondary fpv-usb" id="fpv-scan">Обновить USB</button></div>
-          <details class="fpv-usb fpv-inventory"><summary>Интерфейсы и доступные режимы</summary><ul id="fpv-inventory"></ul></details>
+          <div class="panel-actions"><button type="submit" class="primary" id="fpv-start" disabled>Запустить</button><button type="button" class="secondary" id="fpv-stop" disabled>Остановить</button><button type="button" class="secondary fpv-usb" id="fpv-scan">Обновить устройства</button></div>
+          <details class="fpv-usb fpv-inventory developer-only"><summary>Интерфейсы и доступные режимы</summary><ul id="fpv-inventory"></ul></details>
         </form>
         <p id="fpv-status" class="notice" role="status">Загрузка списка устройств…</p>
-        <div class="telemetry">
+        <div class="telemetry developer-only">
           <div class="panel stat"><span>Поступление кадров</span><strong id="fpv-received-fps">—</strong><small>FPS · последние 64 интервала</small></div>
           <div class="panel stat"><span>Показ в браузере</span><strong id="fpv-displayed-fps">—</strong><small>FPS · обновление превью</small></div>
           <div class="panel stat"><span>Подготовка превью</span><strong id="fpv-pipeline">—</strong><small>мс · до готового JPEG</small></div>
           <div class="panel stat"><span>Разброс интервалов</span><strong id="fpv-jitter">—</strong><small>мс · стандартное отклонение</small></div>
         </div>
         <div class="fpv-layout">
-          <article class="panel view"><header><h2>Исходный сигнал</h2><span class="muted" id="fpv-actual">Режим —</span></header><div class="screen" id="fpv-screen"></div></article>
-          <article class="panel form-panel"><header><h2>Диагностика сигнала</h2></header><div class="fpv-detail">
+          <article class="panel view"><header><h2>Исходный сигнал</h2><span class="muted developer-only" id="fpv-actual">Режим —</span></header><div class="screen" id="fpv-screen"></div></article>
+          <article class="panel form-panel developer-only"><header><h2>Диагностика сигнала</h2></header><div class="fpv-detail">
             <dl class="fpv-values">
               <dt>Получено кадров</dt><dd id="fpv-packets">—</dd><dt>Пропуски по счётчику источника</dt><dd id="fpv-gaps">—</dd><dt>Ошибки декодирования / буфера</dt><dd id="fpv-invalid">—</dd>
               <dt>Превью, пропущенные клиентом</dt><dd id="fpv-client-loss">—</dd><dt>Средний интервал</dt><dd id="fpv-period">—</dd>
@@ -87,29 +167,35 @@
       </section>
 
       <section id="monitoring" class="section" aria-labelledby="monitor-title">
-        <div class="section-heading"><div><h1 id="monitor-title">Распознавание</h1><p>Захват и распознавание регистрационных знаков</p></div></div>
-        <form id="source-form" class="panel source-bar">
-          <label>Источник<select id="source-kind"><option value="sample">Контрольная сцена</option><option value="image">Файл изображения</option><option value="video">Видеофайл</option><option value="camera">USB · V4L2</option></select></label>
-          <label id="file-field" class="file-field" hidden>Локальный файл<input type="file" id="source-file"></label>
-          <label id="camera-field" hidden>Интерфейс захвата<select id="camera-device"></select></label>
-          <label id="diagnostic-field" class="inline"><input id="diagnostic-mode" type="checkbox"> Диагностика OCR</label>
-          <div class="source-actions"><button type="button" class="secondary" id="scan-devices" hidden>Обновить</button><button type="submit" class="primary" id="start-source">Обработать</button><button type="button" class="secondary" id="stop-source" disabled>Остановить</button></div>
+        <div class="section-heading"><div><h1 id="monitor-title">Распознавание номеров</h1><p id="recognition-privacy">Проверяйте номера на учебных макетах. Обработка идёт на этом компьютере.</p></div></div>
+        <form id="source-form" class="panel source-bar" aria-describedby="recognition-privacy">
+          <label>Источник<select id="source-kind"><option value="image" selected>Фото</option><option value="video">Видео</option><option value="camera">Камера / USB-приёмник</option><option value="sample">Учебный пример</option></select></label>
+          <label id="file-field" class="file-field" hidden>Файл<input type="file" id="source-file"></label>
+          <label id="camera-field" hidden>Устройство<select id="camera-device"></select></label>
+          <label id="diagnostic-field" class="inline developer-only"><input id="diagnostic-mode" type="checkbox"> Диагностика OCR</label>
+          <div class="source-actions"><button type="button" class="secondary" id="scan-devices" hidden>Обновить</button><button type="submit" class="primary" id="start-source">Распознать</button><button type="button" class="secondary" id="stop-source" disabled>Остановить</button></div>
         </form>
         <p id="monitor-status" class="notice" role="status">Загрузка настроек…</p>
-        <div class="telemetry" aria-label="Измеренные параметры">
+        <div class="telemetry developer-only" aria-label="Измеренные параметры">
           <div class="panel stat"><span>Вычисление</span><strong id="metric-device">—</strong><small id="metric-mode">ONNX Runtime</small></div>
           <div class="panel stat"><span>Скорость обработки</span><strong id="metric-fps">—</strong><small id="metric-source-fps">FPS</small></div>
           <div class="panel stat"><span>Задержка кадра</span><strong id="metric-latency">—</strong><small>мс</small></div>
           <div class="panel stat"><span>Размер кадра</span><strong id="metric-dimensions">—</strong><small>пиксели</small></div>
         </div>
-        <div class="views">
-          <article class="panel view"><header><h2>Исходный сигнал</h2><label class="inline"><input id="show-overlay" type="checkbox" checked> Области</label></header><div class="screen" id="monitor-original"></div></article>
-          <article class="panel view"><header><h2>После Enhance</h2><span class="muted" id="enhance-status">—</span></header><div class="screen" id="monitor-enhanced"></div></article>
+        <div class="recognition-output">
+          <article class="panel result-card simple-only" aria-labelledby="result-title">
+            <header><h2 id="result-title">Результат</h2><button id="copy-result" type="button" class="secondary" disabled>Скопировать</button></header>
+            <div class="result-body"><p id="result-summary" aria-live="polite">Здесь появятся распознанные номера.</p><ul id="result-numbers" aria-label="Распознанные номера"></ul><p id="copy-status" class="muted" role="status"></p></div>
+          </article>
+          <div class="views">
+            <article class="panel view"><header><h2>Исходный сигнал</h2><label class="inline"><input id="show-overlay" type="checkbox" checked> Рамки</label></header><div class="screen" id="monitor-original"></div></article>
+            <article class="panel view developer-only"><header><h2>После Enhance</h2><span class="muted" id="enhance-status">—</span></header><div class="screen" id="monitor-enhanced"></div></article>
+          </div>
         </div>
-        <article class="panel data-panel"><header><h2>Распознавание</h2><span id="frame-label" class="muted"></span></header>
+        <article class="panel data-panel developer-only"><header><h2>Распознавание</h2><span id="frame-label" class="muted"></span></header>
           <div class="table-wrap"><table><thead><tr><th>Знак</th><th>Источник области</th><th>Средняя оценка CTC</th><th>Причина отказа</th><th>Качество</th><th>Fusion</th></tr></thead><tbody id="monitor-readings"><tr><td colspan="6">Ожидание кадра</td></tr></tbody></table></div>
         </article>
-        <article class="panel data-panel" id="diagnostic-panel" hidden>
+        <article class="panel data-panel developer-only" id="diagnostic-panel" hidden>
           <header><h2>Диагностика OCR</h2><span class="muted">Оценки CTC относятся к символам</span></header>
           <div id="diagnostic-areas"></div>
         </article>
@@ -216,6 +302,7 @@
           <article class="panel form-panel"><header><h2>Вычисление и модели</h2></header>
             <div class="fields"><label>Устройство<select id="device"><option value="auto">Автоматически</option><option value="cpu">CPU</option><option value="cuda">NVIDIA CUDA</option></select></label><label>Детектор<select id="detector"><option value="hybrid">YOLOX + геометрия</option><option value="yolox">YOLOX-tiny</option><option value="geometry">Геометрические кандидаты</option></select></label>
               <label>Порог детекции<input type="number" id="detection-threshold" min=".05" max=".95" step=".01" required></label><label>Порог OCR<input type="number" id="recognition-threshold" min="0" max="1" step=".01" required></label>
+              <label>Скорость распознавания с камеры<select id="cadence"><option value="eco">Экономичная</option><option value="balanced">Сбалансированная</option><option value="max">Максимальная</option></select></label>
               <ul id="models" class="models"></ul><button type="button" class="secondary" id="check-models">Проверить файлы моделей</button></div>
           </article>
           <article class="panel form-panel"><header><h2>Enhance и Fusion</h2></header><div class="fields check-list">

@@ -4,18 +4,31 @@ set -euo pipefail
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 target="${1:-$root/models}"
 mkdir -p -- "$target"
-staging="$(mktemp -d -- "$target/.fetch.XXXXXXXX")"
+target="$(cd -- "$target" && pwd)"
+staging="$(mktemp -d "$target/.fetch.XXXXXXXX")"
 trap 'rm -rf -- "$staging"' EXIT
+
+# macOS ships shasum; neither hashes nor their verification need Homebrew.
+if [[ "$OSTYPE" == darwin* ]]; then
+    checksum=(/usr/bin/shasum -a 256 -c -)
+elif command -v sha256sum >/dev/null; then
+    checksum=(sha256sum -c -)
+elif command -v shasum >/dev/null; then
+    checksum=(shasum -a 256 -c -)
+else
+    printf '%s\n' 'No SHA-256 checker (sha256sum or shasum).' >&2
+    exit 1
+fi
 
 fetch() {
     local url="$1" name="$2" hash="$3"
-    if (cd "$target" && printf '%s  %s\n' "$hash" "$name" | sha256sum --check --status) 2>/dev/null; then
+    if (cd "$target" && printf '%s  %s\n' "$hash" "$name" | "${checksum[@]}") >/dev/null 2>&1; then
         printf '%s уже проверен\n' "$name"
         return
     fi
     curl --fail --location --silent --show-error --retry 2 --connect-timeout 15 --max-time 300 \
         --output "$staging/$name" "$url"
-    (cd "$staging" && printf '%s  %s\n' "$hash" "$name" | sha256sum --check)
+    (cd "$staging" && printf '%s  %s\n' "$hash" "$name" | "${checksum[@]}")
     mv -f -- "$staging/$name" "$target/$name"
 }
 

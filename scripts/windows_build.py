@@ -40,7 +40,7 @@ def manifest(root, files):
 
 
 def stage(app, lock="requirements/windows.txt"):
-    files = {"config.toml", "THIRD_PARTY.md", "scripts/make_reliability_fixture.py",
+    files = {"aerovision/compact-gru.onnx", "config.toml", "THIRD_PARTY.md", "scripts/make_reliability_fixture.py",
              "docs/validation/calibration-results.json", lock}
     if lock == "requirements/cpu.txt":
         files.add("requirements/common.txt")
@@ -49,7 +49,7 @@ def stage(app, lock="requirements/windows.txt"):
     files.update(f"models/{name}" for name in ("eslav.onnx", "eslav.yml", "plate_yolox_tiny_640.onnx",
                                                "YOLOX-LICENSE.txt", "YOLOX-NOTICE.txt"))
     tracked = subprocess.check_output(["git", "ls-files", "aerovision"], cwd=ROOT, text=True)
-    files.update(name for name in tracked.splitlines() if name.endswith((".py", ".js", ".css", ".html")))
+    files.update(name for name in tracked.splitlines() if name.endswith((".py", ".js", ".css", ".html", ".svg")))
     for name in sorted(files):
         target = app / name
         target.parent.mkdir(exist_ok=True, parents=True)
@@ -59,7 +59,9 @@ def stage(app, lock="requirements/windows.txt"):
     for name in ("compact-ocr.json", "compact-ocr.onnx"):
         shutil.copyfile(SOURCE / "ocr" / name, custom / name)
     assets = json.loads((app / "docs/validation/calibration-results.json").read_bytes())["assets"]
-    if (digest(custom / "compact-ocr.onnx") != assets["custom_onnx_sha256"]
+    if (digest(app / "aerovision/compact-gru.onnx") !=
+            "a2e717a8d0b7a17b108d27c546e4348631a8e8ce958c9b4285ec783b76997d1a"
+            or digest(custom / "compact-ocr.onnx") != assets["custom_onnx_sha256"]
             or digest(app / "models/eslav.onnx") != assets["ppocr_onnx_sha256"]
             or digest(app / "models/eslav.yml") != assets["ppocr_dictionary_sha256"]
             or digest(app / "models/plate_yolox_tiny_640.onnx") !=
@@ -78,6 +80,16 @@ def trim_wheels(lib):
     for path in (lib / "numpy").rglob("tests"):
         if path.is_dir():
             shutil.rmtree(path)
+
+
+def stage_capture_runtime(runtime):
+    """The experimental capture runtime is supplied only by the Alpha build."""
+    if os.environ.get("AEROVISION_ALPHA_FFMPEG") != "1":
+        return
+    bundle = ROOT / ".alpha-ffmpeg"
+    name = "ffmpeg.exe" if sys.platform == "win32" else "ffmpeg"
+    shutil.copy2(bundle / name, runtime / name)
+    shutil.copytree(bundle / "ffmpeg-source", runtime / "ffmpeg-source")
 
 
 def build():
@@ -107,6 +119,7 @@ def build():
                     f"/Fe:{PACKAGE / 'AeroVision.exe'}", "/link", "/MANIFEST:EMBED",
                     f"/MANIFESTINPUT:{SOURCE / 'utf8.manifest'}"], cwd=DIST, check=True)
     stage(PACKAGE / "app")
+    stage_capture_runtime(RUNTIME)
     shutil.copyfile(SOURCE / "README.txt", PACKAGE / "README.txt")
     shutil.make_archive(str(DIST / (BASE + "-CPU-Portable")), "zip", DIST, PACKAGE.name)
 

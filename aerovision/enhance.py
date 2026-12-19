@@ -2,7 +2,7 @@ import cv2
 import numpy as np
 
 from .config import EnhanceOptions
-from .domain import Frame
+from .domain import Frame, TYPE1A_ASPECT
 
 
 def order_corners(points: Frame) -> Frame:
@@ -16,11 +16,12 @@ def order_corners(points: Frame) -> Frame:
     return ordered if ordered[0, 0] <= ordered[1, 0] else ordered[[1, 0, 3, 2]]
 
 
-def rectify(frame: Frame, corners: Frame) -> Frame | None:
+def rectify(frame: Frame, corners: Frame, *, compact: bool = False) -> Frame | None:
     tl, tr, br, bl = order_corners(corners)
     width = round(max(np.linalg.norm(tr-tl), np.linalg.norm(br-bl)))
     height = round(max(np.linalg.norm(br-tr), np.linalg.norm(bl-tl)))
-    if height < 7 or not 1.8 <= width / height <= 8 or not cv2.isContourConvex(np.float32([tl, tr, br, bl])):
+    minimum, maximum = TYPE1A_ASPECT if compact else (1.8, 8)
+    if height < 7 or not minimum <= width / height <= maximum or not cv2.isContourConvex(np.float32([tl, tr, br, bl])):
         return None
     target = np.float32([[0, 0], [width-1, 0], [width-1, height-1], [0, height-1]])
     transform = cv2.getPerspectiveTransform(np.float32([tl, tr, br, bl]), target)

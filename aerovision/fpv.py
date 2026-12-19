@@ -4,6 +4,7 @@ import base64
 from collections import deque
 from contextlib import contextmanager
 import math
+import logging
 import sys
 from pathlib import Path
 from statistics import mean, pstdev
@@ -16,16 +17,42 @@ import cv2
 import numpy as np
 
 from .capture import Packet, file_capture
-from .config import CameraOptions
+from .config import Cadence
 from .domain import AeroVisionError
 
 if sys.platform == "linux":
     from .v4l2 import DeviceSource, FORMATS, kernel_error, v4l2_inventory as inventory
-    BACKEND = "v4l2"
-else:
-    from .directshow import DeviceSource, FORMATS, inventory
-    BACKEND = "dshow"
 
+
+LOG = logging.getLogger(__name__)
+
+
+def camera_inventory(backend, *, modes=True):
+    if backend == "v4l2" and sys.platform == "linux":
+        return inventory(modes=modes)
+    if backend in ("dshow", "avfoundation"):
+        from .native_camera import inventory as native_inventory
+        return native_inventory(backend, modes=modes)
+    return []
+
+
+def camera_formats(backend):
+    if backend == "v4l2" and sys.platform == "linux":
+        return FORMATS
+    if backend in ("dshow", "avfoundation"):
+        from .native_camera import FORMATS as native_formats
+        return native_formats
+    return ()
+
+
+def camera_source(backend, path, camera):
+    if backend == "v4l2" and sys.platform == "linux" and path.startswith("/dev/video"):
+        return DeviceSource(path, camera)
+    if ((backend == "dshow" and path.startswith("dshow-")) or
+            (backend == "avfoundation" and path.startswith("avfoundation-"))):
+        from .native_camera import NativeDeviceSource
+        return NativeDeviceSource(path, camera, backend)
+    raise AeroVisionError("Выбранный источник не относится к доступной камере.")
 
 
 SCENARIOS = ("normal", "jitter", "drops", "freeze", "corrupt", "disconnect", "blackout", "mixed")
@@ -197,8 +224,19 @@ def jpeg(image):
     return "data:image/jpeg;base64," + base64.b64encode(encoded).decode("ascii")
 
 
+def recognition_delay(cadence: Cadence, elapsed: float) -> float:
+    """Пауза после анализа в секундах. На долгих кадрах не ждём дольше одного периода."""
+    if cadence == "max":
+        return 0.
+    # Целевая частота стартов и доля времени, отведённая потоку OCR.
+    fps, duty = (5, .5) if cadence == "eco" else (15, .8)
+    period = 1 / fps
+    return min(period, max(period, elapsed / duty) - elapsed)
+
+
 class Monitor:
-    def __init__(self, factory, kind: str, *, cleanup=None, lease_seconds: float = 10):
+    def __init__(self, factory, kind: str, *, cleanup=None, lease_seconds: float = 10,
+                 processor=None, cadence: Cadence = "balanced"):
         self.id = uuid4().hex
         self.kind = kind
         self.factory = factory
@@ -209,6 +247,11 @@ class Monitor:
         self.last_contact = monotonic()
         self.lease = lease_seconds
         self.latest = None
+        self.processor = processor
+        self.cadence = cadence
+        self.generation = 0
+        self.pending = self.recognition = self.recognition_error = None
+        self.worker = Thread(target=self.recognize, name="live-recognition", daemon=True) if processor else None
         self.settings = None
         self.metrics = self.measurements.snapshot()
         self.state, self.message = "opening", "Открываю источник."
@@ -221,7 +264,8 @@ class Monitor:
             if settings is not None:
                 self.settings = settings
             if clear:
-                self.latest = self.settings = None
+                self.latest = self.settings = self.pending = self.recognition = None
+                self.generation += 1
             self.version += 1
             self.condition.notify_all()
 
@@ -230,9 +274,47 @@ class Monitor:
             expired = monotonic() - self.last_contact > self.lease
         return not expired and not self.stop_event.is_set()
 
+    def recognize(self):
+        generation = -1
+        process = None
+        try:
+            while not self.stop_event.is_set():
+                with self.condition:
+                    # OCR keeps only the newest frame and does not backpressure capture.
+                    self.condition.wait_for(lambda: self.pending is not None or self.stop_event.is_set())
+                    if self.stop_event.is_set():
+                        return
+                    epoch, index, image = self.pending
+                    self.pending = None
+                if epoch != generation:
+                    process = self.processor()
+                    generation = epoch
+                started = monotonic()
+                result = process(image, index)
+                del image
+                with self.condition:
+                    if epoch != self.generation or self.stop_event.is_set():
+                        continue
+                    self.recognition = result
+                    self.version += 1
+                    self.condition.notify_all()
+                # Во время паузы захват продолжает заменять единственный ожидающий кадр.
+                delay = recognition_delay(self.cadence, monotonic() - started)
+                if delay:
+                    self.stop_event.wait(delay)
+        except Exception as error:
+            if not isinstance(error, AeroVisionError):
+                LOG.exception("Ошибка живого распознавания")
+            with self.condition:
+                self.pending = self.recognition = None
+                self.recognition_error = str(error) if isinstance(error, AeroVisionError) else (
+                    "Не удалось запустить распознавание. Предпросмотр камеры продолжает работать.")
+                self.version += 1
+                self.condition.notify_all()
+
     def consume(self, source: Source):
         self.measurements.reset_connection()
-        self.publish("streaming", "Принимаю кадры.", settings=source.settings)
+        self.publish("streaming", "Принимаю кадры.", settings=dict(source.settings))
         while self.alive():
             packet = source.read(self.stop_event)
             if packet is None:
@@ -241,27 +323,35 @@ class Monitor:
             metrics = self.measurements.snapshot()
             image = jpeg(packet.image) if quality is not None else None
             with self.condition:
+                if self.stop_event.is_set():
+                    return
                 self.metrics = metrics
                 if image is not None:
                     self.preview_count += 1
+                    self.settings = dict(source.settings)
+                    if self.worker and not self.recognition_error:
+                        self.pending = (self.generation, self.preview_count, packet.image)
                     self.latest = {"index": self.preview_count, "image": image, "quality": quality,
                                    "pipeline_ms": (monotonic() - packet.received) * 1000}
                 self.version += 1
                 self.condition.notify_all()
 
     def run(self):
+        if self.worker:
+            self.worker.start()
         try:
             while self.alive():
                 try:
                     context: ContextManager[Source] = self.factory()
                     with context as source:
                         self.consume(source)
-                    self.publish("ended", "Источник завершён." if self.alive() else "Захват остановлен.")
+                    self.publish("ended", "Источник завершён." if self.alive() else "Захват остановлен.", clear=self.kind != "replay")
                     return
                 except InterruptedError as error:
                     message = str(error)
                 except (AeroVisionError, OSError, cv2.error, ValueError) as error:
-                    message = kernel_error(error) if BACKEND == "v4l2" and isinstance(error, OSError) else str(error)
+                    message = (kernel_error(error) if self.kind == "v4l2" and sys.platform == "linux"
+                               and isinstance(error, OSError) else str(error))
                     if self.kind == "replay":
                         self.publish("error", message, clear=True)
                         return
@@ -270,23 +360,41 @@ class Monitor:
                     break
                 with self.condition:
                     self.reconnects += 1
-            self.publish("ended", "Захват остановлен.")
+            self.publish("ended", "Захват остановлен.", clear=True)
+        except Exception:
+            LOG.exception("Ошибка захвата кадров")
+            self.publish("error", "Не удалось получить кадры. Подробности записаны в журнал сервера.", clear=True)
         finally:
+            self.stop_event.set()
+            with self.condition:
+                self.pending = self.recognition = None
+                self.condition.notify_all()
+            if self.worker:
+                self.worker.join()
             if self.cleanup:
                 self.cleanup()
 
-    def view(self, after: int, frame_after: int, wait: float = 1):
+    def view(self, after: int, frame_after: int, wait: float = 1, recognition_after: int = 0):
         with self.condition:
             self.last_contact = monotonic()
             self.condition.wait_for(lambda: self.version > after or self.stop_event.is_set(), timeout=wait)
             frame = self.latest if self.latest is not None and self.latest["index"] > frame_after else None
+            if self.stop_event.is_set() and self.kind != "replay":
+                frame = None
+            recognition = self.recognition
+            if (recognition is not None and recognition["index"] <= recognition_after) or self.stop_event.is_set():
+                recognition = None
             return {"version": self.version, "kind": self.kind, "state": self.state, "message": self.message,
                     "settings": self.settings, "metrics": self.metrics, "frame": frame, "reconnects": self.reconnects,
-                    "preview_slots": int(self.latest is not None)}
+                    "generation": self.generation,
+                    "preview_slots": int(self.latest is not None), "recognition": recognition,
+                    "recognition_error": self.recognition_error}
 
     def close(self):
         self.stop_event.set()
         with self.condition:
+            self.latest = self.pending = self.recognition = None
+            self.generation += 1
             self.condition.notify_all()
         self.thread.join(timeout=3)
 
@@ -304,10 +412,10 @@ class MonitorSlot:
         with self.lock:
             self._check_available()
 
-    def start(self, factory, kind, *, cleanup=None):
+    def start(self, factory, kind, *, cleanup=None, processor=None, cadence: Cadence = "balanced"):
         with self.lock:
             self._check_available()
-            self.active = Monitor(factory, kind, cleanup=cleanup)
+            self.active = Monitor(factory, kind, cleanup=cleanup, processor=processor, cadence=cadence)
             self.active.thread.start()
             return self.active.id
 

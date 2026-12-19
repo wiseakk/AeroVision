@@ -1,0 +1,217 @@
+name: AeroVision 1.0 RC 1 snapshots
+on:
+  push:
+    branches: [develop/v0.9]
+
+permissions:
+  contents: read
+
+env:
+  AEROVISION_ALPHA_FFMPEG: "1"
+
+concurrency:
+  group: aerovision-alpha-1.0.0rc1
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    env:
+      PYTHONUTF8: '1'
+      PYTHONIOENCODING: utf-8
+      PIP_DISABLE_PIP_VERSION_CHECK: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.10'
+          architecture: x64
+          cache: pip
+          cache-dependency-path: requirements/windows.txt
+      - name: Install locked CPU dependencies
+        run: |
+          python -m pip install --only-binary=:all: --require-hashes -r requirements/windows.txt
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -m pip check
+      - name: Fetch and verify public models
+        shell: bash
+        run: |
+          ./scripts/fetch_models.sh
+          mkdir -p exports/ocr-training
+          cp packaging/windows/ocr/compact-ocr.* exports/ocr-training/
+      - name: Run source tests
+        run: |
+          python -m unittest discover -s tests -v 2>&1 | Tee-Object alpha-windows-tests.log
+          exit $LASTEXITCODE
+      - name: Stage side-by-side Alpha metadata
+        run: python -m scripts.alpha_snapshot prepare windows
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          install: mingw-w64-ucrt-x86_64-gcc make tar curl
+      - name: Build DirectShow FFmpeg from pinned source
+        shell: msys2 {0}
+        run: bash scripts/build_alpha_ffmpeg.sh
+      - name: Compile x64 launcher and build ZIP
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\Common7\Tools\VsDevCmd.bat" -arch=x64 -host_arch=x64 || exit /b 1
+          python -m scripts.windows_build
+      - name: Extract ZIP and test CPU Studio with external network blocked
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP 'Учебный стенд Alpha'
+          python -m zipfile -e dist/AeroVision-0.8-Windows-x64-CPU-Portable.zip "$root"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $app = Join-Path $root 'AeroVision'
+          python -m scripts.alpha_ffmpeg_smoke (Join-Path $app 'runtime') dshow
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $program = Join-Path $app 'AeroVision.exe'
+          $rule = New-NetFirewallRule -DisplayName 'AeroVision Alpha offline test' -Direction Outbound -Action Block -Program "$program" -RemoteAddress '0.0.0.0-126.255.255.255','128.0.0.0-255.255.255.255','::2-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff' -ErrorAction Stop
+          try {
+            python -m scripts.windows_smoke "$app" 2>&1 | Tee-Object alpha-windows-portable.log
+            if ($LASTEXITCODE) { throw 'Portable smoke failed' }
+          } finally {
+            $rule | Remove-NetFirewallRule
+          }
+      - name: Build, install, test and uninstall Setup
+        run: |
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" packaging/windows/setup.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $app = Join-Path $env:RUNNER_TEMP 'Установка AeroVision Alpha'
+          $setup = Start-Process dist/AeroVision-0.8-Windows-x64-Setup.exe -ArgumentList "/VERYSILENT /NORESTART /DIR=`"$app`"" -Wait -PassThru
+          if ($setup.ExitCode) { throw 'Alpha Setup failed' }
+          try {
+            python -m scripts.alpha_ffmpeg_smoke (Join-Path $app 'runtime') dshow
+            if ($LASTEXITCODE) { throw 'Installed DirectShow runtime failed' }
+            python -m scripts.windows_smoke "$app" 2>&1 | Tee-Object alpha-windows-setup.log
+            if ($LASTEXITCODE) { throw 'Alpha Setup smoke failed' }
+          } finally {
+            $uninstall = Start-Process "$app\unins000.exe" -ArgumentList '/VERYSILENT /NORESTART' -Wait -PassThru
+            if ($uninstall.ExitCode -or (Test-Path "$app\AeroVision.exe")) { throw 'Alpha uninstall failed' }
+          }
+      - name: Collect checked Alpha artifacts
+        run: python -m scripts.alpha_snapshot collect windows
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AeroVision-1.0-RC1-Windows-x64
+          path: alpha-out/
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: AeroVision-1.0-RC1-Windows-logs
+          path: alpha-windows-*.log
+          if-no-files-found: warn
+
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.10'
+          architecture: x64
+      - name: Install dependencies and verified models
+        shell: bash
+        run: |
+          python -m pip install uv==0.13.15
+          bash scripts/install.sh
+          mkdir -p exports/ocr-training
+          cp packaging/windows/ocr/compact-ocr.* exports/ocr-training/
+      - name: Run source tests
+        shell: bash
+        run: .venv/bin/python -m unittest discover -s tests -v 2>&1 | tee alpha-linux-tests.log
+      - name: Stage Alpha and build portable Linux CPU archive
+        shell: bash
+        run: |
+          bash scripts/build_alpha_ffmpeg.sh
+          python -m scripts.alpha_snapshot prepare linux
+          bash scripts/linux_portable.sh 2>&1 | tee alpha-linux-portable.log
+      - name: Re-test extracted archive with loopback only
+        shell: bash
+        run: |
+          target="$RUNNER_TEMP/Учебный стенд Alpha"
+          mkdir "$target"
+          tar -xzf dist/AeroVision-0.8-Linux-x64-CPU-Portable.tar.gz -C "$target"
+          python -m scripts.alpha_ffmpeg_smoke "$target/AeroVision/runtime" video4linux2
+          sudo unshare --net bash -c '
+            set -eu
+            ip link set lo up
+            exec runuser -u "$1" -- "$2" -m scripts.windows_smoke "$3"
+          ' _ "$(id -un)" "$PWD/.venv/bin/python" "$target/AeroVision" 2>&1 | tee alpha-linux-offline.log
+          python -m scripts.alpha_snapshot collect linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AeroVision-1.0-RC1-Linux-x64
+          path: alpha-out/
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: AeroVision-1.0-RC1-Linux-logs
+          path: alpha-linux-*.log
+          if-no-files-found: warn
+
+  macos-intel:
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          architecture: x64
+          cache: pip
+          cache-dependency-path: requirements/macos-intel.txt
+      - name: Confirm x86_64 and install locked CPU dependencies
+        shell: bash
+        run: |
+          test "$(uname -sm)" = 'Darwin x86_64'
+          python -m pip install --require-hashes --only-binary=:all: -r requirements/macos-intel.txt
+          python -m pip check
+      - name: Run source tests on Intel macOS
+        shell: bash
+        run: |
+          bash scripts/fetch_models.sh
+          mkdir -p exports/ocr-training
+          cp packaging/windows/ocr/compact-ocr.* exports/ocr-training/
+          python -m unittest discover -s tests -v 2>&1 | tee alpha-macos-tests.log
+      - name: Stage Alpha and build Intel Portable ZIP
+        shell: bash
+        run: |
+          bash scripts/build_alpha_ffmpeg.sh
+          python -m scripts.alpha_snapshot prepare macos
+          bash scripts/macos_intel_build.sh 2>&1 | tee alpha-macos-build.log
+      - name: Extract ZIP, process synthetic AVI and check shutdown
+        shell: bash
+        run: |
+          (cd dist && shasum -a 256 -c SHA256SUMS.txt)
+          target="$RUNNER_TEMP/Учебный стенд Alpha"
+          mkdir "$target"
+          ditto -x -k dist/AeroVision-0.8.0-macOS-Intel-CPU-Portable.zip "$target"
+          python -m scripts.alpha_ffmpeg_smoke "$target/AeroVision/runtime" avfoundation
+          python -m scripts.macos_intel_smoke "$target/AeroVision" 2>&1 | tee alpha-macos-portable.log
+          python -m scripts.alpha_snapshot collect macos
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AeroVision-1.0-RC1-macOS-Intel-x64
+          path: alpha-out/
+          if-no-files-found: error
+          compression-level: 0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: AeroVision-1.0-RC1-macOS-Intel-logs
+          path: alpha-macos-*.log
+          if-no-files-found: warn

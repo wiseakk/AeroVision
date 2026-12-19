@@ -73,7 +73,7 @@
     }
   }
 
-  $("skip-navigation").addEventListener("click", event => { event.preventDefault(); $("main-content").focus(); });
+  $("skip-navigation").addEventListener("click", event => { event.preventDefault(); $(developerMode ? "main-content" : "stage").focus(); });
   $("research-dataset").addEventListener("change", showScores);
   $("research-device").addEventListener("change", showScores);
   window.addEventListener("hashchange", loadCenter);

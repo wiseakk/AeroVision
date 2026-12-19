@@ -1,5 +1,11 @@
 # AeroVision
 
+**[Скачать AeroVision 1.0 RC 1](https://github.com/wiseakk/AeroVision/releases/tag/v1.0.0-rc.1)** · [Инструкция](docs/RELEASE_RC1.md) · [Методика и результаты](docs/ACCURACY_RC.md)
+
+На независимой синтетической выборке CPU полностью прочитано 579/600 (96,50%) однострочных и 591/600 (98,50%) двухстрочных номеров. На 600 негативных кадрах получен один ложный ответ. Испытания реального FPV не проводились.
+
+**Предыдущий предрелиз · [AeroVision 0.9 Alpha 3](docs/RELEASE_ALPHA3.md)** · [Главный экран](docs/screenshots/alpha3-start.png) · [Фото](docs/screenshots/alpha3-photo.png) · [Видео](docs/screenshots/alpha3-video.png)
+
 ## Скачать AeroVision
 
 **[Скачать для Windows x64 · CPU Portable ZIP](https://github.com/wiseakk/AeroVision/releases/download/v0.8.0/AeroVision-0.8-Windows-x64-CPU-Portable.zip)** · [Установщик Windows](https://github.com/wiseakk/AeroVision/releases/download/v0.8.0/AeroVision-0.8-Windows-x64-Setup.exe) · [Установка Linux](#linux) · [Все релизы](https://github.com/wiseakk/AeroVision/releases) · [Документация](docs/WINDOWS.md)

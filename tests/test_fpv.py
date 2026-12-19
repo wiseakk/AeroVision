@@ -21,12 +21,12 @@ from fastapi.testclient import TestClient
 
 from aerovision.config import CameraOptions, Settings
 from aerovision.domain import AeroVisionError
-from aerovision.fpv import DeviceSource, Measurements, MonitorSlot, Replay
+from aerovision.fpv import Measurements, MonitorSlot, Replay
 from aerovision.studio import create_app
 from aerovision.capture import Packet
 
 if sys.platform == "linux":
-    from aerovision.v4l2 import KernelSource, META_CAPTURE, STREAMING, VIDEO_CAPTURE, VIDEO_CAPTURE_MPLANE
+    from aerovision.v4l2 import DeviceSource, KernelSource, META_CAPTURE, STREAMING, VIDEO_CAPTURE, VIDEO_CAPTURE_MPLANE
     from aerovision.v4l2 import classification, decode_payload, v4l2_inventory
 from scripts.archive_research import create, restore, verify
 from scripts.fpv_stability import fixture
@@ -147,9 +147,11 @@ class TestFPVRoutes(unittest.TestCase):
             fixture(video)
             app = create_app(Settings(data_dir=root / "data", model_dir=root / "missing", experimental_ocr=root / "missing.onnx"))
             with TestClient(app) as client:
-                self.assertEqual(client.get("/api/settings").json()["version"], "0.8.0")
+                self.assertEqual(client.get("/api/settings").json()["version"], "1.0.0rc1")
                 self.assertIn("devices", client.get("/api/fpv/devices").json())
-                self.assertEqual(client.post("/api/fpv/device", json={"path": "/dev/video999999"}).status_code, 422)
+                hardware_available = client.get("/api/settings").json()["capabilities"]["live_preview"]
+                self.assertEqual(client.post("/api/fpv/device", json={"path": "/dev/video999999"}).status_code,
+                                 422 if hardware_available else 501)
                 self.assertEqual(client.get("/physical-tool/api/session").json()["count"], 0)
                 self.assertEqual(client.get("/physical-tool/assets/physical.js").status_code, 200)
                 identity = client.post("/api/fpv/replay?scenario=drops&loop=true", content=video.read_bytes()).json()["id"]

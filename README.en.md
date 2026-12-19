@@ -1,5 +1,9 @@
 # AeroVision
 
+[1.0 RC 1 guide](docs/RELEASE_RC1.md) · [Synthetic CPU evaluation](docs/ACCURACY_RC.md) · Physical FPV remains untested.
+
+**Published pre-release · [AeroVision 0.9 Alpha 3 guide (Russian)](docs/RELEASE_ALPHA3.md)** · [Home](docs/screenshots/alpha3-start.png) · [Photo](docs/screenshots/alpha3-photo.png) · [Video](docs/screenshots/alpha3-video.png)
+
 **Local OCR research for analog FPV.**
 
 [Русская документация](README.md) · [First receiver run](docs/FPV_FIRST_RUN.md) · [Research data](docs/validation/research-center.json)

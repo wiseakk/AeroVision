@@ -49,7 +49,7 @@
       element.hidden = element.classList.contains("fpv-usb") !== usbMode();
     }
     $("fpv-start").disabled = !!active || (usbMode() ? !$("fpv-format").value : !$("fpv-file").files.length);
-    $("fpv-stop").disabled = !active;
+    $("fpv-stop").disabled = !active || active.stopping;
   }
 
   function updateModes() {
@@ -124,8 +124,8 @@
       updateModes();
       if (!active && usbMode()) {
         const error = deviceList.find(item => item.error)?.error;
-        status("fpv-status", usable.length ? (info.backend === "dshow"
-          ? "Параметры запрашиваются у DirectShow. Доступность зависит от драйвера." : "Выберите режим захвата.") :
+        status("fpv-status", usable.length ? (info.backend !== "v4l2"
+          ? "Начните с режима AUTO. Ручные параметры зависят от драйвера." : "Выберите режим захвата.") :
           error || "Приёмник отсутствует. Для проверки выберите учебный видеофайл.", !!error);
       }
     } catch (error) {
@@ -142,18 +142,23 @@
 
   async function stopFPV() {
     const session = active;
-    if (!session) return;
-    active = null;
+    if (!session) { fpvReset(); return; }
+    if (session.stopping) return;
+    session.stopping = true;
+    fpvReset();
     session.abort.abort();
     $("fpv-stop").disabled = true;
+    status("fpv-status", "Останавливаю захват…");
     try {
+      // The server might already hold the capture slot while the POST reply is in flight.
+      session.id = await session.opening;
       if (session.id) {
         const response = await (await request("/api/fpv/session/" + session.id, {method: "DELETE", keepalive: true})).json();
         if (!response.stopped) throw new Error("Источник завершает чтение. Повторите запуск позже.");
       }
       status("fpv-status", "Захват остановлен.");
     } catch (error) { status("fpv-status", error.message, true); }
-    finally { showSourceOptions(); }
+    finally { active = null; showSourceOptions(); }
   }
 
   async function showFPV(packet, session) {
@@ -163,7 +168,7 @@
     status("fpv-status", (isReplay ? "Учебное воспроизведение · " : "") + packet.message,
       packet.state === "error" || packet.state === "waiting");
     value("fpv-actual", mode ? [mode.path, mode.format, mode.width && mode.height && mode.width + " × " + mode.height,
-      mode.fps != null && number(mode.fps, Number.isInteger(mode.fps) ? 0 : 2) + " FPS"].filter(Boolean).join(" · ") : "Режим —");
+      mode.output_width && "кадр " + mode.output_width + " × " + mode.output_height, mode.fps != null && number(mode.fps, Number.isInteger(mode.fps) ? 0 : 2) + " FPS"].filter(Boolean).join(" · ") : "Режим —");
     for (const [id, data, digits] of [["received-fps", progress.fps, 1], ["jitter", progress.interval_std_ms, 2],
       ["packets", progress.received, 0], ["gaps", progress.sequence_gaps, 0], ["invalid", progress.invalid, 0],
       ["period", progress.interval_mean_ms, 2]]) value("fpv-" + id, number(data, digits));
@@ -188,12 +193,12 @@
     picture.alt = "Исходный кадр";
     picture.src = frame.image;
     await picture.decode();
-    if (session !== active) return;
+    if (session !== active || session.stopping) return;
     const tick = await new Promise(resolve => {
       const pending = requestAnimationFrame(timestamp => { clearTimeout(timeout); resolve(timestamp); });
       const timeout = setTimeout(() => { cancelAnimationFrame(pending); resolve(null); }, 160);
     });
-    if (tick == null || session !== active) return;
+    if (tick == null || session !== active || session.stopping) return;
     $("fpv-screen").replaceChildren(picture);
     const times = session.rafTimes;
     times.push(tick);
@@ -216,22 +221,21 @@
       if (usbMode()) {
         const camera = {width: +$("fpv-width").value, height: +$("fpv-height").value,
           fps: +$("fpv-rate").value, fourcc: $("fpv-format").value};
-        response = await request("/api/fpv/device", post({path: $("fpv-device").value, camera}, signal));
+        response = request("/api/fpv/device", post({path: $("fpv-device").value, camera}));
       } else {
         const file = $("fpv-file").files[0];
         const query = new URLSearchParams({suffix: "." + file.name.split(".").at(-1),
           scenario: $("fpv-scenario").value, loop: $("fpv-loop").checked});
-        response = await request("/api/fpv/replay?" + query, {method: "POST", body: file, signal});
+        response = request("/api/fpv/replay?" + query, {method: "POST", body: file});
       }
-      session.id = (await response.json()).id;
-      if (active !== session) {
-        await request("/api/fpv/session/" + session.id, {method: "DELETE"});
-        return;
-      }
+      session.opening = response.then(reply => reply.json()).then(data => data.id);
+      session.id = await session.opening;
+      if (session.stopping) return;
       let version = -1;
-      while (active === session) {
+      while (active === session && !session.stopping) {
         const query = new URLSearchParams({after: version, frame_after: session.index});
         const data = await (await request("/api/fpv/session/" + session.id + "?" + query, {signal})).json();
+        if (session.stopping) return;
         version = data.version;
         await showFPV(data, session);
         if (["ended", "error"].includes(data.state)) break;
@@ -242,7 +246,7 @@
         if (session.id) fetch("/api/fpv/session/" + session.id, {method: "DELETE"}).catch(() => {});
       }
     } finally {
-      if (session === active) { active = null; showSourceOptions(); }
+      if (session === active && !session.stopping) { active = null; showSourceOptions(); }
     }
   }
 
@@ -332,7 +336,7 @@
   }
 
   function tabChanged() {
-    const tab = location.hash.slice(1) || "overview";
+    const tab = developerMode ? location.hash.slice(1) || "monitoring" : "";
     if (previousTab === "fpv" && tab !== "fpv") stopFPV();
     if (tab === "overview") overview();
     if (tab === "fpv") scan();
@@ -349,7 +353,7 @@
     showSourceOptions();
     if (!active) {
       if (usbMode()) scan();
-      else status("fpv-status", "Выберите учебный ролик и сценарий.");
+      else status("fpv-status", "Выберите учебный ролик.");
     }
   });
   $("fpv-file").addEventListener("change", showSourceOptions);
@@ -359,6 +363,7 @@
   $("comparison-form").addEventListener("submit", compare);
   $("comparison-export").addEventListener("click", exportComparison);
   window.addEventListener("hashchange", tabChanged);
+  window.addEventListener("modechange", tabChanged);
   window.addEventListener("pagehide", stopFPV);
   tabChanged();
 })();

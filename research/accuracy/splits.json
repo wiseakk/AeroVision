@@ -1,0 +1,14 @@
+{
+  "fonts": {
+    "DejaVu Sans": "b5d64817b6331723b5e59eaaa6db90057cbed58e9733f65687f110638192359f",
+    "Liberation Sans": "769673c4355020b1e28a14c366a152da410ab6b16239fe883ebc35b73624835b"
+  },
+  "splits": {
+    "train-1": "8f204abeaec538f2a5f0541bb03d9256abe3da824ab7997c2b113d16a11de5e4",
+    "train-1A": "ef501516daa6d3ea02730ec000259113dea91061ad971b30f1e3f621cb75e295",
+    "validation-1": "ffa011e12289339374f9c865b2d64c7ca5c2f8b1bc096186219f0ed9c4ed8da2",
+    "validation-1A": "4067f935acec7e73abb1d9c37246240415fc1b6e2701d830810572a11ba3ff7e",
+    "test-1": "649d0bd985e3204fcfe6f12f1ba724947e8dec3590cb8a2b540e9498b9afa06c",
+    "test-1A": "298a754981614f3c6932abeb1212d3ff8f7a2be297f9ae10ff7cfca06e6bbaa0"
+  }
+}

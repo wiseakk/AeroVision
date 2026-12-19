@@ -17,10 +17,11 @@ uv pip install --python "$app/runtime/bin/python3.14" --target "$lib" --only-bin
 .venv/bin/python - "$app" "$lib" <<'PY'
 from pathlib import Path
 import sys
-from scripts.windows_build import stage, trim_wheels
+from scripts.windows_build import stage, stage_capture_runtime, trim_wheels
 
 stage(Path(sys.argv[1]) / "app", "requirements/cpu.txt")
 trim_wheels(Path(sys.argv[2]))
+stage_capture_runtime(Path(sys.argv[1]) / "runtime")
 PY
 find "$app/runtime" -type d -name __pycache__ -prune -exec rm -rf -- {} +
 cat > "$app/AeroVision.sh" <<'LAUNCH'
